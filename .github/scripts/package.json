@@ -1,0 +1,5 @@
+{
+	"private": true,
+	"type": "module",
+	"description": "Scripts the CI workflows run. Node runs the .ts files directly (type stripping), so they use erasable TypeScript syntax only."
+}

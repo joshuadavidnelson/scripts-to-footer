@@ -16,7 +16,9 @@
 	"scripts": {
 		"env": "wp-env",
 		"env:start": "wp-env start",
-		"env:stop": "wp-env stop"
+		"env:stop": "wp-env stop",
+		"ci:typecheck": "tsc --noEmit -p .github/scripts",
+		"ci:test": "node --test \".github/scripts/**/*.test.ts\""
 	},
 	"overrides": {
 		"qs": "~6.16.2",
@@ -26,6 +28,7 @@
 	},
 	"devDependencies": {
 		"@types/node": "^24.19.2",
-		"@wordpress/env": "^12.1.0"
+		"@wordpress/env": "^12.1.0",
+		"typescript": "^7.0.2"
 	}
 }

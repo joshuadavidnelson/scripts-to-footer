@@ -195,7 +195,7 @@ jobs:
           retention-days: 14
 
       - name: "Enforce the metric gates"
-        run: node .github/scripts/check-metrics.js
+        run: node .github/scripts/check-metrics.ts
 
   pot:
     name: "Translation template freshness"
@@ -235,5 +235,11 @@ jobs:
         with:
           node-version: "24"
 
+      - name: "Install dependencies"
+        run: npm ci --ignore-scripts --no-audit --no-fund
+
+      - name: "Type-check the scripts"
+        run: npm run ci:typecheck
+
       - name: "Run the script tests"
-        run: node --test .github/scripts/*.test.js
+        run: npm run ci:test
