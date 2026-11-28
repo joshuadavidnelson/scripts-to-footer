@@ -31,54 +31,21 @@ jobs:
         with:
           fetch-depth: 0
 
-      - name: "Require the tagged commit to be on stable"
-        run: |
-          if ! git merge-base --is-ancestor "$GITHUB_SHA" origin/stable; then
-            echo "::error::The tag must point at a commit on stable. Merge the release into stable, then tag the stable commit."
-            exit 1
-          fi
-
-      - name: "Require the CI workflows to have passed on the tagged SHA"
-        uses: actions/github-script@v9
+      - name: "Install Node"
+        uses: actions/setup-node@v7
         with:
-          script: |
-            // Named workflows rather than a check-run count: the count
-            // changes every time a matrix leg is added, and a stale
-            // threshold silently lets a tag through on partial CI.
-            const REQUIRED = [ 'CI', 'E2E Tests', 'WP Plugin Check' ];
+          node-version: "24"
 
-            const runs = await github.paginate(
-              github.rest.actions.listWorkflowRunsForRepo,
-              {
-                owner: context.repo.owner,
-                repo: context.repo.repo,
-                head_sha: context.sha,
-                per_page: 100,
-              }
-            );
+      - name: "Require the tagged commit to be on stable"
+        run: node .github/scripts/verify-stable.ts
 
-            const problems = [];
-
-            for ( const name of REQUIRED ) {
-              // The API returns newest first, so the first match is the
-              // latest run, and a re-run updates that run in place.
-              const run = runs.find( ( candidate ) => candidate.name === name );
-
-              if ( ! run ) {
-                problems.push( `${ name }: never ran on this commit` );
-              } else if ( 'completed' !== run.status ) {
-                problems.push( `${ name }: still ${ run.status }` );
-              } else if ( 'success' !== run.conclusion ) {
-                problems.push( `${ name }: ${ run.conclusion }` );
-              }
-            }
-
-            if ( problems.length ) {
-              core.setFailed(
-                `CI is not green on the tagged commit. Push the branch, let CI finish, then tag.\n` +
-                problems.map( ( problem ) => `  - ${ problem }` ).join( '\n' )
-              );
-            }
+      # Named workflows rather than a check-run count: the count changes
+      # every time a matrix leg is added, and a stale threshold silently lets
+      # a tag through on partial CI.
+      - name: "Require the CI workflows to have passed on the tagged SHA"
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: node .github/scripts/verify-ci-runs.ts
 
   deploy:
     name: "Deploy to WordPress.org"
