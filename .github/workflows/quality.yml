@@ -89,18 +89,18 @@ jobs:
         continue-on-error: true
         run: composer phpmd
 
+      - name: "Install Node"
+        uses: actions/setup-node@v7
+        with:
+          node-version: "24"
+
       - name: "Write the report section"
         if: always()
         env:
           PHPCS: ${{ steps.phpcs.outcome }}
           PHPSTAN: ${{ steps.phpstan.outcome }}
           PHPMD: ${{ steps.phpmd.outcome }}
-        run: |
-          mkdir -p reports
-          jq -n \
-            --arg phpcs "$PHPCS" --arg phpstan "$PHPSTAN" --arg phpmd "$PHPMD" \
-            '{ phpcs: { outcome: $phpcs }, phpstan: { outcome: $phpstan }, phpmd: { outcome: $phpmd } }' \
-            > reports/quality.json
+        run: node .github/scripts/quality-report.ts write
 
       - name: "Upload the report section"
         if: always()
@@ -113,9 +113,7 @@ jobs:
 
       - name: "Fail if any check failed"
         if: steps.phpcs.outcome == 'failure' || steps.phpstan.outcome == 'failure' || steps.phpmd.outcome == 'failure'
-        run: |
-          echo "::error::PHPCS: ${{ steps.phpcs.outcome }}, PHPStan: ${{ steps.phpstan.outcome }}, PHPMD: ${{ steps.phpmd.outcome }}"
-          exit 1
+        run: node .github/scripts/quality-report.ts check
 
   metrics:
     name: "Code metrics"
@@ -155,13 +153,13 @@ jobs:
       - name: "Install Composer packages"
         run: composer install --no-interaction --no-progress --prefer-dist
 
+      - name: "Install Node"
+        uses: actions/setup-node@v7
+        with:
+          node-version: "24"
+
       - name: "Generate the metrics summary"
-        run: |
-          composer run phpmetrics-summary
-          test -s reports/metrics-summary.json || {
-            echo "::error::PHPMetrics produced no summary for this branch."
-            exit 1
-          }
+        run: node .github/scripts/metrics-summary.ts head
 
       # The PR's own phpmetrics binary measures the base sources, so both
       # sides are measured by the same tool and the base never runs code.
@@ -169,19 +167,7 @@ jobs:
       - name: "Generate the metrics summary for the base branch"
         if: github.event_name == 'pull_request'
         continue-on-error: true
-        run: |
-          paths=""
-          for p in scripts-to-footer.php uninstall.php includes; do
-            if [ -e ".base/$p" ]; then
-              paths="${paths:+$paths,}.base/$p"
-            fi
-          done
-          if [ -z "$paths" ]; then
-            echo "::notice::The base branch has no plugin sources to measure; the report will omit the comparison."
-            exit 0
-          fi
-          php -d error_reporting='E_ALL & ~E_DEPRECATED' ./vendor/bin/phpmetrics \
-            --composer=false --report-summary-json=reports/base-summary.json "$paths"
+        run: node .github/scripts/metrics-summary.ts base
 
       - name: "Upload the report section"
         if: always()
@@ -210,18 +196,13 @@ jobs:
           php-version: "8.4"
           coverage: none
 
+      - name: "Install Node"
+        uses: actions/setup-node@v7
+        with:
+          node-version: "24"
+
       - name: "Regenerate the pot and compare source strings"
-        run: |
-          # -f so an HTTP error page fails the step here, rather than
-          # reaching php and surfacing as a baffling parse error.
-          curl -fsSL -o "$RUNNER_TEMP/wp-cli.phar" https://raw.githubusercontent.com/wp-cli/builds/gh-pages/phar/wp-cli.phar
-          php "$RUNNER_TEMP/wp-cli.phar" i18n make-pot . "$RUNNER_TEMP/fresh.pot" --slug=scripts-to-footerphp
-          grep '^msgid ' languages/scripts-to-footerphp.pot | sort -u > "$RUNNER_TEMP/committed-msgids"
-          grep '^msgid ' "$RUNNER_TEMP/fresh.pot" | sort -u > "$RUNNER_TEMP/fresh-msgids"
-          diff -u "$RUNNER_TEMP/committed-msgids" "$RUNNER_TEMP/fresh-msgids" || {
-            echo '::error::languages/scripts-to-footerphp.pot is stale. Run `wp i18n make-pot . languages/scripts-to-footerphp.pot --slug=scripts-to-footerphp` and commit the result.'
-            exit 1
-          }
+        run: node .github/scripts/check-pot.ts scripts-to-footerphp
 
   scripts:
     name: "CI script tests"
@@ -243,3 +224,6 @@ jobs:
 
       - name: "Run the script tests"
         run: npm run ci:test
+
+      - name: "Check the workflows are thin"
+        run: npm run ci:workflows
