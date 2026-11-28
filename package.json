@@ -18,7 +18,8 @@
 		"env:start": "wp-env start",
 		"env:stop": "wp-env stop",
 		"ci:typecheck": "tsc --noEmit -p .github/scripts",
-		"ci:test": "node --test \".github/scripts/**/*.test.ts\""
+		"ci:test": "node --test \".github/scripts/**/*.test.ts\"",
+		"ci:workflows": "node .github/scripts/check-workflows.ts --inventory"
 	},
 	"overrides": {
 		"qs": "~6.16.2",
