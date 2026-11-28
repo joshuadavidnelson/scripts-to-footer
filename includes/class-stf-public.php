@@ -240,7 +240,8 @@ class STF_Public {
 	 *
 	 * Pre-0.6 versions stored the literal string 'on' when the exclude box was checked,
 	 * current versions store 1. Both are truthy, so one cast covers both. The deprecated
-	 * 'scripts_to_footer_exclude_page' filter excludes the post for any truthy return value.
+	 * 'scripts_to_footer_exclude_page' filter excludes the post for any truthy return value,
+	 * and is only run when the meta does not already exclude it.
 	 *
 	 * @since 0.7.5
 	 * @param int $post_id The post id.
@@ -250,9 +251,7 @@ class STF_Public {
 
 		$exclude_page = get_post_meta( $post_id, 'stf_exclude', true );
 
-		$excluded_override = apply_filters_deprecated( 'scripts_to_footer_exclude_page', array( null, $post_id ), '0.6.0', 'stf_{$post_type}' );
-
-		return (bool) $exclude_page || (bool) $excluded_override;
+		return (bool) $exclude_page || (bool) apply_filters_deprecated( 'scripts_to_footer_exclude_page', array( null, $post_id ), '0.6.0', 'stf_{$post_type}' );
 	}
 
 	/**
