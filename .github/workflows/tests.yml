@@ -80,30 +80,20 @@ jobs:
       - name: "Install Composer packages"
         run: composer install --no-interaction --no-progress --prefer-dist
 
-      - name: "Run unit tests with coverage"
-        run: |
-          composer phpunit:coverage-clover
-          test -s coverage/php-clover.xml || {
-            echo "::error::PHPUnit wrote no clover report for this branch."
-            exit 1
-          }
-          mkdir -p reports/coverage
-          cp coverage/php-clover.xml reports/coverage/php-clover.xml
+      - name: "Install Node"
+        uses: actions/setup-node@v7
+        with:
+          node-version: "24"
 
-      # The base is measured with its own test setup, so a base that predates
-      # the PHPUnit scripts is skipped and the report omits the comparison.
+      - name: "Run unit tests with coverage"
+        run: node .github/scripts/measure-coverage.ts
+
+      # The base is measured with its own test setup. A base that predates the
+      # PHPUnit scripts is skipped, and the report omits the comparison.
       - name: "Measure coverage on the base branch"
         if: github.event_name == 'pull_request'
         continue-on-error: true
-        working-directory: .base
-        run: |
-          if ! composer run-script --list --no-interaction | grep -q 'phpunit:coverage-clover'; then
-            echo "::notice::The base branch has no phpunit:coverage-clover script; the report will omit the coverage comparison."
-            exit 0
-          fi
-          composer install --no-interaction --no-progress --prefer-dist
-          composer phpunit:coverage-clover
-          cp coverage/php-clover.xml "$GITHUB_WORKSPACE/reports/coverage/php-base-clover.xml"
+        run: node .github/scripts/measure-coverage.ts --base .base
 
       - name: "Upload the report section"
         if: always()
@@ -116,13 +106,8 @@ jobs:
           if-no-files-found: ignore
           retention-days: 14
 
-      - name: "Install Node"
-        uses: actions/setup-node@v7
-        with:
-          node-version: "24"
-
       - name: "Enforce the coverage floors"
-        run: node .github/scripts/check-coverage.js
+        run: node .github/scripts/check-coverage.ts
 
   integration:
     name: "Integration tests (WP ${{ matrix.wp }}, PHP ${{ matrix.php }})"
