@@ -1,10 +1,11 @@
 name: "Deploy"
 
-# Three gates stand between a tag push and the public SVN repo:
-#   1. Only semver-shaped tags trigger the workflow at all.
-#   2. The verify job requires the tagged commit to have green runs of the
-#      Integrate, Tests and E2E Tests workflows.
-#   3. The deploy job runs in the "wordpress-org" environment, which should
+# Four gates stand between a tag push and the public SVN repo:
+#   1. Only version-shaped tags (X.Y.Z or X.Y.Z.W) trigger the workflow.
+#   2. The tagged commit must be on the stable branch.
+#   3. The tagged commit must have green runs of the CI, E2E Tests and
+#      WP Plugin Check workflows.
+#   4. The deploy job runs in the "wordpress-org" environment, which should
 #      have a required reviewer configured in the repository settings.
 #      The deploy waits for a manual approval before touching SVN.
 # The files shipped to WordPress.org are filtered by .distignore.
@@ -25,6 +26,18 @@ jobs:
       actions: read
       contents: read
     steps:
+      - name: "Checkout"
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: "Require the tagged commit to be on stable"
+        run: |
+          if ! git merge-base --is-ancestor "$GITHUB_SHA" origin/stable; then
+            echo "::error::The tag must point at a commit on stable. Merge the release into stable, then tag the stable commit."
+            exit 1
+          fi
+
       - name: "Require the CI workflows to have passed on the tagged SHA"
         uses: actions/github-script@v9
         with:
