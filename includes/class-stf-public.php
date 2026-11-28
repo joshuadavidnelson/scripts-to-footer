@@ -351,7 +351,9 @@ class STF_Public {
 	 */
 	private function post_type_archive_type() {
 
-		$post_type = get_post_type();
+		// The queried object is the post type itself, not the first post in the loop.
+		$queried   = get_queried_object();
+		$post_type = isset( $queried->name ) ? $queried->name : '';
 
 		return $this->functions->post_type_supported( $post_type ) ? "{$post_type}_archive" : false;
 	}
