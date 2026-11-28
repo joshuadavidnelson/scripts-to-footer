@@ -221,7 +221,7 @@ class STF_Public {
 			return false;
 		}
 
-		if ( $this->is_excluded_by_meta( $queried_object_id ) || $this->is_excluded_by_legacy_filter( $queried_object_id ) ) {
+		if ( $this->is_excluded_by_meta( $queried_object_id ) ) {
 			return false;
 		}
 
@@ -236,9 +236,11 @@ class STF_Public {
 	}
 
 	/**
-	 * Check the exclude post meta value.
+	 * Check whether the post is excluded by its meta value or the deprecated filter.
 	 *
-	 * Supports older versions that use 'on' as well as newer versions with bool.
+	 * Pre-0.6 versions stored the literal string 'on' when the exclude box was checked,
+	 * current versions store 1. Both are truthy, so one cast covers both. The deprecated
+	 * 'scripts_to_footer_exclude_page' filter excludes the post for any truthy return value.
 	 *
 	 * @since 0.7.5
 	 * @param int $post_id The post id.
@@ -248,21 +250,9 @@ class STF_Public {
 
 		$exclude_page = get_post_meta( $post_id, 'stf_exclude', true );
 
-		return 'on' === $exclude_page || true === (bool) $exclude_page;
-	}
-
-	/**
-	 * Check the older, deprecated exclusion filter.
-	 *
-	 * @since 0.7.5
-	 * @param int $post_id The post id.
-	 * @return bool
-	 */
-	private function is_excluded_by_legacy_filter( $post_id ) {
-
 		$excluded_override = apply_filters_deprecated( 'scripts_to_footer_exclude_page', array( null, $post_id ), '0.6.0', 'stf_{$post_type}' );
 
-		return 'on' === $excluded_override || true === $excluded_override;
+		return (bool) $exclude_page || (bool) $excluded_override;
 	}
 
 	/**
