@@ -9,8 +9,6 @@ parameters:
 	paths:
 		- scripts-to-footer.php
 		- includes/
-	dynamicConstantNames:
-		- STF_DEBUG
 	ignoreErrors:
 		- '#^Property STF_Admin::\$version is never read, only written\.$#'
 		- '#^Property STF_Public::\$plugin_name is never read, only written\.$#'

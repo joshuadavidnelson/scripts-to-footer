@@ -3,6 +3,5 @@
   <violation rule="PHPMD\Rule\UnusedFormalParameter" file="includes/class-stf-admin.php"/>
   <violation rule="PHPMD\Rule\CleanCode\ElseExpression" file="includes/class-stf-admin.php"/>
   <violation rule="PHPMD\Rule\CleanCode\ElseExpression" file="includes/class-stf-functions.php"/>
-  <violation rule="PHPMD\Rule\Design\DevelopmentCodeFragment" file="includes/class-stf-functions.php"/>
   <violation rule="PHPMD\Rule\CleanCode\BooleanArgumentFlag" file="includes/functions.php"/>
 </phpmd-baseline>

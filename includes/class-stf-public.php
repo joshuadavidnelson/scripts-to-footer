@@ -260,14 +260,9 @@ class STF_Public {
 	 */
 	private function is_excluded_by_legacy_filter( $post_id ) {
 
-		$excluded_override = apply_filters( 'scripts_to_footer_exclude_page', null, $post_id );
-		if ( 'on' !== $excluded_override && true !== $excluded_override ) {
-			return false;
-		}
+		$excluded_override = apply_filters_deprecated( 'scripts_to_footer_exclude_page', array( null, $post_id ), '0.6.0', 'stf_{$post_type}' );
 
-		$this->functions->log_me( 'The \'scripts_to_footer_exclude_page\' is depreciated, please use \'stf_{$post_type}\' returning false to exclude the page.' );
-
-		return true;
+		return 'on' === $excluded_override || true === $excluded_override;
 	}
 
 	/**
