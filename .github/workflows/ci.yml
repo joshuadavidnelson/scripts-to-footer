@@ -59,7 +59,7 @@ jobs:
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
           QUALITY_RESULT: ${{ needs.quality.result }}
           TESTS_RESULT: ${{ needs.tests.result }}
-        run: node .github/scripts/render-pr-report.js
+        run: node .github/scripts/render-pr-report.ts
 
       - name: "Post the report"
         # A pull_request run from a fork gets a read-only token, so posting
