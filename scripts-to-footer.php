@@ -41,11 +41,6 @@ if ( ! defined( 'STF_URL' ) ) {
 	define( 'STF_URL', plugins_url( '/', __FILE__ ) );
 }
 
-// Custom Debug Constant, intended for developer use.
-if ( ! defined( 'STF_DEBUG' ) ) {
-	define( 'STF_DEBUG', false );
-}
-
 // Constants.
 define( 'STF_PLUGIN_NAME', 'scripts-to-footer' );
 define( 'STF_VERSION', '0.7.5' );
