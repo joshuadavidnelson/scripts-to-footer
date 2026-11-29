@@ -78,15 +78,8 @@ class TestCase extends \Yoast\PHPUnitPolyfills\TestCases\TestCase {
 	 * @return void
 	 */
 	private static function reset_expected_hooks() {
-		$manager = new ReflectionProperty( WP_Mock::class, 'event_manager' );
-		if ( PHP_VERSION_ID < 80100 ) {
-			$manager->setAccessible( true ); // No-op since PHP 8.1, deprecated in 8.5.
-		}
-
+		$manager   = new ReflectionProperty( WP_Mock::class, 'event_manager' );
 		$callbacks = new ReflectionProperty( WP_Mock\EventManager::class, 'callbacks' );
-		if ( PHP_VERSION_ID < 80100 ) {
-			$callbacks->setAccessible( true ); // No-op since PHP 8.1, deprecated in 8.5.
-		}
 		$callbacks->setValue( $manager->getValue(), array() );
 	}
 
@@ -162,17 +155,10 @@ class TestCase extends \Yoast\PHPUnitPolyfills\TestCases\TestCase {
 	 *
 	 * @param mixed $checked The value to test.
 	 * @param mixed $current The value to compare against.
-	 * @param bool  $display Whether to echo the result.
 	 * @return string
 	 */
-	protected static function core_checked( $checked, $current = true, $display = true ) {
-		$is_checked = (string) $checked === (string) $current;
-
-		if ( $display && $is_checked ) {
-			echo " checked='checked'";
-		}
-
-		return $is_checked ? " checked='checked'" : '';
+	protected static function core_checked( $checked, $current = true ) {
+		return (string) $checked === (string) $current ? " checked='checked'" : '';
 	}
 
 	/**
@@ -184,9 +170,6 @@ class TestCase extends \Yoast\PHPUnitPolyfills\TestCases\TestCase {
 	 */
 	protected function get_property( $instance, $property ) {
 		$ref = new ReflectionProperty( $instance, $property );
-		if ( PHP_VERSION_ID < 80100 ) {
-			$ref->setAccessible( true ); // No-op since PHP 8.1, deprecated in 8.5.
-		}
 
 		return $ref->getValue( $instance );
 	}
@@ -201,9 +184,6 @@ class TestCase extends \Yoast\PHPUnitPolyfills\TestCases\TestCase {
 	 */
 	protected function set_property( $instance, $property, $value ) {
 		$ref = new ReflectionProperty( $instance, $property );
-		if ( PHP_VERSION_ID < 80100 ) {
-			$ref->setAccessible( true ); // No-op since PHP 8.1, deprecated in 8.5.
-		}
 		$ref->setValue( $instance, $value );
 	}
 }

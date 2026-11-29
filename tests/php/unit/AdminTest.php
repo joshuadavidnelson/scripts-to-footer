@@ -375,7 +375,7 @@ class AdminTest extends TestCase {
 			array(
 				'return' => function ( ...$args ) use ( &$checked ) {
 					$checked[] = $args;
-					return self::core_checked( $args[0], $args[1], false );
+					return self::core_checked( $args[0], $args[1] );
 				},
 			)
 		);

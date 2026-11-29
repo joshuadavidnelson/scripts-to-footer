@@ -86,7 +86,7 @@ class AdminSettingsTest extends TestCase {
 				'return' => function ( ...$args ) {
 					$this->checked_calls[] = $args;
 
-					return self::core_checked( $args[0], $args[1], false );
+					return self::core_checked( $args[0], $args[1] );
 				},
 			)
 		);
