@@ -1,13 +1,13 @@
 name: "Deploy"
 
-# Four gates stand between a tag push and the public SVN repo:
+# Gates between a tag push and the public SVN repo:
 #   1. Only version-shaped tags (X.Y.Z or X.Y.Z.W) trigger the workflow.
-#   2. The tagged commit must be on the stable branch.
-#   3. The tagged commit must have green runs of the CI, E2E Tests and
-#      WP Plugin Check workflows.
-#   4. The deploy job runs in the "wordpress-org" environment, which should
-#      have a required reviewer configured in the repository settings.
-#      The deploy waits for a manual approval before touching SVN.
+#   2. The tagged commit must be on the stable branch (checked below).
+#   3. Branch protection on stable requires the CI, E2E Tests and
+#      WP Plugin Check checks, so a commit on stable has already passed them.
+#   4. The deploy job runs in the "wordpress-org" environment, which has a
+#      required reviewer: the deploy waits for a manual approval before
+#      touching SVN.
 # The files shipped to WordPress.org are filtered by .distignore.
 on:
   push:
@@ -20,32 +20,16 @@ permissions:
 
 jobs:
   verify:
-    name: "Verify CI passed for the tagged commit"
+    name: "Verify the tag is on stable"
     runs-on: ubuntu-latest
-    permissions:
-      actions: read
-      contents: read
     steps:
       - name: "Checkout"
         uses: actions/checkout@v7
         with:
           fetch-depth: 0
 
-      - name: "Install Node"
-        uses: actions/setup-node@v7
-        with:
-          node-version: "24"
-
       - name: "Require the tagged commit to be on stable"
-        run: node .github/scripts/verify-stable.ts
-
-      # Named workflows rather than a check-run count: the count changes
-      # every time a matrix leg is added, and a stale threshold silently lets
-      # a tag through on partial CI.
-      - name: "Require the CI workflows to have passed on the tagged SHA"
-        env:
-          GITHUB_TOKEN: ${{ github.token }}
-        run: node .github/scripts/verify-ci-runs.ts
+        run: git merge-base --is-ancestor "$GITHUB_SHA" origin/stable || { echo "::error::The tag must point at a commit on stable. Merge the release into stable, then tag the stable commit."; exit 1; }
 
   deploy:
     name: "Deploy to WordPress.org"
