@@ -82,6 +82,12 @@
     "phpmd:ci": [
       "php -d error_reporting='E_ALL & ~E_DEPRECATED' ./vendor/bin/phpmd scripts-to-footer.php,uninstall.php,includes/ github phpmd.xml --baseline-file phpmd.baseline.xml"
     ],
+    "phpmd:tests": [
+      "php -d error_reporting='E_ALL & ~E_DEPRECATED' ./vendor/bin/phpmd tests/php text phpmd.tests.xml"
+    ],
+    "phpmd:tests:ci": [
+      "php -d error_reporting='E_ALL & ~E_DEPRECATED' ./vendor/bin/phpmd tests/php github phpmd.tests.xml"
+    ],
     "phpmetrics": [
       "php -d error_reporting='E_ALL & ~E_DEPRECATED' ./vendor/bin/phpmetrics --report-html=reports/metrics --report-json=reports/metrics.json scripts-to-footer.php,uninstall.php,includes/"
     ],
