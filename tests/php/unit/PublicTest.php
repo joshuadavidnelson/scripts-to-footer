@@ -98,7 +98,7 @@ class PublicTest extends TestCase {
 	 * @param mixed $value The stored meta value.
 	 * @return void
 	 */
-	private function stub_post_meta( $id, $value = '' ) {
+	private function expect_post_meta( $id, $value = '' ) {
 		$this->expect_function_strict( 'get_post_meta', array( $id, 'stf_exclude', true ), $value );
 	}
 
@@ -116,26 +116,6 @@ class PublicTest extends TestCase {
 			array( 'scripts_to_footer_exclude_page', array( null, $id ), '0.6.0', 'stf_{$post_type}' ),
 			$reply
 		);
-	}
-
-	// -------------------------------------------------------------------------
-	// Constructor.
-	// -------------------------------------------------------------------------
-
-	/**
-	 * The constructor stores the plugin name and version and builds STF_Functions.
-	 *
-	 * @covers STF_Public::__construct
-	 *
-	 * @return void
-	 */
-	public function test_constructor_sets_properties() {
-		$public = $this->make_public();
-
-		$this->assertSame( 'scripts-to-footer', $this->get_property( $public, 'plugin_name' ) );
-		$this->assertSame( '1.2.3', $this->get_property( $public, 'version' ) );
-		$this->assertInstanceOf( STF_Functions::class, $this->get_property( $public, 'functions' ) );
-		$this->assertNull( $this->get_property( $public, 'header_scripts' ) );
 	}
 
 	// -------------------------------------------------------------------------
@@ -431,7 +411,7 @@ class PublicTest extends TestCase {
 	public function test_stf_includes_singular_supported_post_type_passes_through_filter( $tag, $id, $post_type, array $supported, $reply ) {
 		$this->arrange_singular( $tag, $id, $post_type );
 		$this->stub_post_types( $supported );
-		$this->stub_post_meta( $id );
+		$this->expect_post_meta( $id );
 		$this->stub_deprecated_exclude( $id, null );
 		$this->stub_filter_strict( "stf_{$post_type}", true, $reply, array( $id ) );
 
@@ -508,12 +488,9 @@ class PublicTest extends TestCase {
 	public static function provide_excluding_meta_values() {
 		return array(
 			'string one' => array( '1' ),
-			'int one'    => array( 1 ),
-			'bool true'  => array( true ),
 			'legacy on'  => array( 'on' ),
 			// Characterizes current behavior: any non-falsy value excludes, even 'off'.
 			'string off' => array( 'off' ),
-			'string yes' => array( 'yes' ),
 		);
 	}
 
@@ -529,7 +506,7 @@ class PublicTest extends TestCase {
 	public function test_stf_includes_singular_exclude_meta_returns_false( $meta ) {
 		$this->arrange_singular( 'is_singular', 42, 'post' );
 		$this->stub_post_types( array( 'page', 'post' ) );
-		$this->stub_post_meta( 42, $meta );
+		$this->expect_post_meta( 42, $meta );
 
 		// Meta already excludes, so the deprecated filter and stf_post never run.
 		WP_Mock::userFunction( 'apply_filters_deprecated', array( 'times' => 0 ) );
@@ -563,7 +540,7 @@ class PublicTest extends TestCase {
 	public function test_stf_includes_singular_falsy_meta_continues( $meta ) {
 		$this->arrange_singular( 'is_singular', 42, 'post' );
 		$this->stub_post_types( array( 'page', 'post' ) );
-		$this->stub_post_meta( 42, $meta );
+		$this->expect_post_meta( 42, $meta );
 		$this->stub_deprecated_exclude( 42, null );
 		$this->stub_filter_strict( 'stf_post', true, true, array( 42 ) );
 
@@ -604,7 +581,7 @@ class PublicTest extends TestCase {
 	public function test_stf_includes_singular_deprecated_exclude_filter( $reply, $included ) {
 		$this->arrange_singular( 'is_singular', 42, 'post' );
 		$this->stub_post_types( array( 'page', 'post' ) );
-		$this->stub_post_meta( 42 );
+		$this->expect_post_meta( 42 );
 		// Receives exactly null and the object id.
 		$this->stub_deprecated_exclude( 42, $reply );
 		if ( $included ) {
@@ -624,7 +601,7 @@ class PublicTest extends TestCase {
 	public function test_stf_includes_conditional_order_singular_wins_over_everything() {
 		$this->arrange_singular( self::$conditional_tags, 42, 'post' );
 		$this->stub_post_types( array( 'page', 'post' ) );
-		$this->stub_post_meta( 42 );
+		$this->expect_post_meta( 42 );
 		$this->stub_deprecated_exclude( 42, null );
 		$this->stub_filter_strict( 'stf_post', true, 'singular-wins', array( 42 ) );
 

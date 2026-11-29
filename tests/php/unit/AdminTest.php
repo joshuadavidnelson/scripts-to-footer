@@ -61,7 +61,8 @@ class AdminTest extends TestCase {
 	 * Arranges the guards after a valid nonce: AJAX, cron, then the edit capability.
 	 *
 	 * Each guard is asked once with its exact arguments and answers as given. A null means
-	 * a guard that is never reached, because an earlier one already bailed.
+	 * a guard that is never reached, because an earlier one already bailed. For example,
+	 * arrange_save( false, true, null ) bails at cron, so the capability is never asked.
 	 *
 	 * @param bool|null $ajax What wp_doing_ajax() returns.
 	 * @param bool|null $cron What wp_doing_cron() returns.
@@ -542,6 +543,7 @@ class AdminTest extends TestCase {
 	 */
 	public static function provide_exclude_values() {
 		return array(
+			'one'   => array( '1', 1 ),
 			'on'    => array( 'on', 1 ),
 			'empty' => array( '', 0 ),
 		);

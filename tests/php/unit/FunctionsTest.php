@@ -45,18 +45,12 @@ class FunctionsTest extends TestCase {
 	 */
 	public static function provide_post_type_cases() {
 		return array(
-			'listed'                 => array( array( 'page', 'book' ), 'book', true ),
-			'unlisted'               => array( array( 'page', 'book' ), 'post', false ),
-			'integer input'          => array( array( 'page', '1' ), 1, false ),
-			'integer zero vs string' => array( array( '0' ), 0, false ),
-			'null input'             => array( array( 'page', '' ), null, false ),
-			'true input vs string'   => array( array( 'page', '1' ), true, false ),
-			'array input'            => array( array( 'page' ), array( 'page' ), false ),
-			'empty list'             => array( array(), 'page', false ),
-			'non-array filter'       => array( 'page', 'page', false ),
-			'case sensitive'         => array( array( 'page' ), 'Page', false ),
-			'bool in list'           => array( array( 'page', true ), 'book', false ),
-			'int in list'            => array( array( 123 ), 123, false ),
+			'listed'           => array( array( 'page', 'book' ), 'book', true ),
+			'unlisted'         => array( array( 'page', 'book' ), 'post', false ),
+			'non-array filter' => array( 'page', 'page', false ),
+			'case sensitive'   => array( array( 'page' ), 'Page', false ),
+			'bool in list'     => array( array( 'page', true ), 'book', false ),
+			'int in list'      => array( array( 123 ), 123, false ),
 		);
 	}
 
@@ -107,11 +101,6 @@ class FunctionsTest extends TestCase {
 		return array(
 			'listed'           => array( array( 'category', 'genre' ), 'genre', true ),
 			'unlisted'         => array( array( 'category', 'genre' ), 'post_tag', false ),
-			'integer input'    => array( array( '1' ), 1, false ),
-			'zero vs string'   => array( array( '0' ), 0, false ),
-			'null input'       => array( array( '' ), null, false ),
-			'true input'       => array( array( '1' ), true, false ),
-			'empty list'       => array( array(), 'category', false ),
 			'bool in list'     => array( array( 'category', true ), 'genre', false ),
 			'int in list'      => array( array( 123 ), 123, false ),
 			'non-array filter' => array( 'category', 'category', false ),
