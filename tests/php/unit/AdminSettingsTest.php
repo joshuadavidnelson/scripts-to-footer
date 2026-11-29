@@ -30,6 +30,28 @@
 class AdminSettingsTest extends TestCase {
 
 	/**
+	 * Stubs checked() like WordPress, recording the arguments of each call.
+	 *
+	 * @return ArrayObject The argument lists, one per call, in call order.
+	 */
+	private function stub_checked() {
+		$calls = new ArrayObject();
+
+		WP_Mock::userFunction(
+			'checked',
+			array(
+				'return' => function ( ...$args ) use ( $calls ) {
+					$calls[] = $args;
+
+					return self::core_checked( $args[0], $args[1] );
+				},
+			)
+		);
+
+		return $calls;
+	}
+
+	/**
 	 * Stubs the post type and taxonomy support filters.
 	 *
 	 * @param mixed $post_types Post types reply.
@@ -231,35 +253,57 @@ class AdminSettingsTest extends TestCase {
 	}
 
 	/**
-	 * Provides the option-name methods, their filter stub, the filter reply and the names.
+	 * Provides post type filter replies and the field names built from them.
 	 *
 	 * @return array
 	 */
-	public static function provide_option_names() {
+	public static function provide_post_type_option_names() {
 		return array(
-			'post types'            => array( 'post_type_options', 'stub_post_types', array( 'page', 'book' ), array( 'stf_exclude_page_archive', 'stf_exclude_book_archive' ) ),
-			'post types, non-array' => array( 'post_type_options', 'stub_post_types', 'x', array() ),
-			'taxonomies'            => array( 'taxonomy_options', 'stub_taxonomies', array( 'category', 'genre' ), array( 'stf_exclude_category_archive', 'stf_exclude_genre_archive' ) ),
-			'taxonomies, non-array' => array( 'taxonomy_options', 'stub_taxonomies', null, array() ),
+			'array'     => array( array( 'page', 'book' ), array( 'stf_exclude_page_archive', 'stf_exclude_book_archive' ) ),
+			'non-array' => array( 'x', array() ),
 		);
 	}
 
 	/**
-	 * Post_type_options() and taxonomy_options() build field names from the supported
-	 * types, and are empty when the filter returns a non-array.
+	 * Post_type_options() builds field names from the supported post types, and is empty for a non-array.
 	 *
-	 * @dataProvider provide_option_names
+	 * @dataProvider provide_post_type_option_names
 	 *
-	 * @param string $method   The method under test.
-	 * @param string $stub     The TestCase stub for its filter.
-	 * @param mixed  $reply    The filter reply.
-	 * @param array  $expected The field names.
+	 * @param mixed $reply    The filter reply.
+	 * @param array $expected The field names.
 	 * @return void
 	 */
-	public function test_option_names( $method, $stub, $reply, array $expected ) {
-		$this->$stub( $reply );
+	public function test_post_type_options( $reply, array $expected ) {
+		$this->stub_post_types( $reply );
 
-		$this->assertSame( $expected, ( new STF_Admin_Settings() )->$method() );
+		$this->assertSame( $expected, ( new STF_Admin_Settings() )->post_type_options() );
+	}
+
+	/**
+	 * Provides taxonomy filter replies and the field names built from them.
+	 *
+	 * @return array
+	 */
+	public static function provide_taxonomy_option_names() {
+		return array(
+			'array'     => array( array( 'category', 'genre' ), array( 'stf_exclude_category_archive', 'stf_exclude_genre_archive' ) ),
+			'non-array' => array( null, array() ),
+		);
+	}
+
+	/**
+	 * Taxonomy_options() builds field names from the supported taxonomies, and is empty for a non-array.
+	 *
+	 * @dataProvider provide_taxonomy_option_names
+	 *
+	 * @param mixed $reply    The filter reply.
+	 * @param array $expected The field names.
+	 * @return void
+	 */
+	public function test_taxonomy_options( $reply, array $expected ) {
+		$this->stub_taxonomies( $reply );
+
+		$this->assertSame( $expected, ( new STF_Admin_Settings() )->taxonomy_options() );
 	}
 
 	/**
@@ -367,110 +411,97 @@ class AdminSettingsTest extends TestCase {
 	}
 
 	/**
-	 * Provides the archive field methods with their filter stub, labels lookup, supported
-	 * types (slug => label), stored options, the printed list and the checked() arguments.
+	 * The post type archives field prints one list item per supported post type.
 	 *
-	 * @return array
-	 */
-	public static function provide_archive_fields() {
-		return array(
-			'post types' => array(
-				'stf_post_type_archives',
-				'stub_post_types',
-				'get_post_type_object',
-				array(
-					'page' => 'Page',
-					'book' => 'Book',
-				),
-				array( 'stf_exclude_book_archive' => 1 ),
-				'<ul>'
-				. '<li><input type="checkbox" id="ESC(stf_exclude_page_archive)" name="ESC(scripts-to-footer[stf_exclude_page_archive])"  value="1"><label for="ESC(stf_exclude_page_archive)">HTML(Page) </label></li>'
-				. '<li><input type="checkbox" id="ESC(stf_exclude_book_archive)" name="ESC(scripts-to-footer[stf_exclude_book_archive])"  checked=\'checked\' value="1"><label for="ESC(stf_exclude_book_archive)">HTML(Book) </label></li>'
-				. '</ul>',
-				array( array( 0, 1, false ), array( 1, 1, false ) ),
-			),
-			'taxonomies' => array(
-				'stf_taxonomy_archives',
-				'stub_taxonomies',
-				'get_taxonomy',
-				array(
-					'category' => 'Category',
-					'genre'    => 'Genre',
-				),
-				array( 'stf_exclude_category_archive' => 1 ),
-				'<ul>'
-				. '<li><input type="checkbox" id="ESC(stf_exclude_category_archive)" name="ESC(scripts-to-footer[stf_exclude_category_archive])"  checked=\'checked\' value="1"><label for="ESC(stf_exclude_category_archive)">HTML(Category) </label></li>'
-				. '<li><input type="checkbox" id="ESC(stf_exclude_genre_archive)" name="ESC(scripts-to-footer[stf_exclude_genre_archive])"  value="1"><label for="ESC(stf_exclude_genre_archive)">HTML(Genre) </label></li>'
-				. '</ul>',
-				array( array( 1, 1, false ), array( 0, 1, false ) ),
-			),
-		);
-	}
-
-	/**
-	 * An archives field prints one list item per supported type, labelled and checked from the options.
-	 *
-	 * @dataProvider provide_archive_fields
-	 *
-	 * @param string $method   The field method.
-	 * @param string $stub     The TestCase stub for its filter.
-	 * @param string $lookup   The function returning the type object that holds the label.
-	 * @param array  $types    The supported types, slug => singular label.
-	 * @param array  $options  The stored options.
-	 * @param string $output   The expected output.
-	 * @param array  $expected The expected checked() arguments.
 	 * @return void
 	 */
-	public function test_archives_field( $method, $stub, $lookup, array $types, array $options, $output, array $expected ) {
-		$this->$stub( array_keys( $types ) );
+	public function test_post_type_archives_field() {
+		$this->stub_post_types( array( 'page', 'book' ) );
 		$checked = $this->stub_checked();
 		$this->stub_marked( 'esc_attr', 'ESC' );
 		$this->stub_marked( 'esc_html', 'HTML' );
-		foreach ( $types as $slug => $label ) {
-			WP_Mock::userFunction( $lookup )
-				->once()
-				->with( $slug )
-				->andReturn( (object) array( 'labels' => (object) array( 'singular_name' => $label ) ) );
-		}
+		WP_Mock::userFunction( 'get_post_type_object' )
+			->once()
+			->with( 'page' )
+			->andReturn( (object) array( 'labels' => (object) array( 'singular_name' => 'Page' ) ) );
+		WP_Mock::userFunction( 'get_post_type_object' )
+			->once()
+			->with( 'book' )
+			->andReturn( (object) array( 'labels' => (object) array( 'singular_name' => 'Book' ) ) );
 
 		$settings = new STF_Admin_Settings();
-		$this->set_property( $settings, 'options', $options );
+		$this->set_property( $settings, 'options', array( 'stf_exclude_book_archive' => 1 ) );
 
-		$this->expectOutputString( $output );
-
-		$settings->$method();
-
-		$this->assertSame( $expected, $checked->getArrayCopy() );
-	}
-
-	/**
-	 * Provides the archive field methods with their filter stub and a non-array reply.
-	 *
-	 * @return array
-	 */
-	public static function provide_archive_fields_non_array() {
-		return array(
-			'post types' => array( 'stf_post_type_archives', 'stub_post_types', false ),
-			'taxonomies' => array( 'stf_taxonomy_archives', 'stub_taxonomies', 'x' ),
+		$this->expectOutputString(
+			'<ul>'
+			. '<li><input type="checkbox" id="ESC(stf_exclude_page_archive)" name="ESC(scripts-to-footer[stf_exclude_page_archive])"  value="1"><label for="ESC(stf_exclude_page_archive)">HTML(Page) </label></li>'
+			. '<li><input type="checkbox" id="ESC(stf_exclude_book_archive)" name="ESC(scripts-to-footer[stf_exclude_book_archive])"  checked=\'checked\' value="1"><label for="ESC(stf_exclude_book_archive)">HTML(Book) </label></li>'
+			. '</ul>'
 		);
+
+		$settings->stf_post_type_archives();
+
+		$this->assertSame( array( array( 0, 1, false ), array( 1, 1, false ) ), $checked->getArrayCopy() );
 	}
 
 	/**
-	 * An archives field prints nothing for a non-array filter reply.
+	 * The taxonomy archives field prints one list item per supported taxonomy.
 	 *
-	 * @dataProvider provide_archive_fields_non_array
-	 *
-	 * @param string $method The field method.
-	 * @param string $stub   The TestCase stub for its filter.
-	 * @param mixed  $reply  The filter reply.
 	 * @return void
 	 */
-	public function test_archives_field_non_array( $method, $stub, $reply ) {
-		$this->$stub( $reply );
+	public function test_taxonomy_archives_field() {
+		$this->stub_taxonomies( array( 'category', 'genre' ) );
+		$checked = $this->stub_checked();
+		$this->stub_marked( 'esc_attr', 'ESC' );
+		$this->stub_marked( 'esc_html', 'HTML' );
+		WP_Mock::userFunction( 'get_taxonomy' )
+			->once()
+			->with( 'category' )
+			->andReturn( (object) array( 'labels' => (object) array( 'singular_name' => 'Category' ) ) );
+		WP_Mock::userFunction( 'get_taxonomy' )
+			->once()
+			->with( 'genre' )
+			->andReturn( (object) array( 'labels' => (object) array( 'singular_name' => 'Genre' ) ) );
+
+		$settings = new STF_Admin_Settings();
+		$this->set_property( $settings, 'options', array( 'stf_exclude_category_archive' => 1 ) );
+
+		$this->expectOutputString(
+			'<ul>'
+			. '<li><input type="checkbox" id="ESC(stf_exclude_category_archive)" name="ESC(scripts-to-footer[stf_exclude_category_archive])"  checked=\'checked\' value="1"><label for="ESC(stf_exclude_category_archive)">HTML(Category) </label></li>'
+			. '<li><input type="checkbox" id="ESC(stf_exclude_genre_archive)" name="ESC(scripts-to-footer[stf_exclude_genre_archive])"  value="1"><label for="ESC(stf_exclude_genre_archive)">HTML(Genre) </label></li>'
+			. '</ul>'
+		);
+
+		$settings->stf_taxonomy_archives();
+
+		$this->assertSame( array( array( 1, 1, false ), array( 0, 1, false ) ), $checked->getArrayCopy() );
+	}
+
+	/**
+	 * The post type archives field prints nothing for a non-array filter reply.
+	 *
+	 * @return void
+	 */
+	public function test_post_type_archives_field_non_array() {
+		$this->stub_post_types( false );
 
 		$this->expectOutputString( '' );
 
-		( new STF_Admin_Settings() )->$method();
+		( new STF_Admin_Settings() )->stf_post_type_archives();
+	}
+
+	/**
+	 * The taxonomy archives field prints nothing for a non-array filter reply.
+	 *
+	 * @return void
+	 */
+	public function test_taxonomy_archives_field_non_array() {
+		$this->stub_taxonomies( 'x' );
+
+		$this->expectOutputString( '' );
+
+		( new STF_Admin_Settings() )->stf_taxonomy_archives();
 	}
 
 	/**

@@ -8,35 +8,32 @@
 /**
  * Unit tests for the activation and deactivation callbacks.
  *
+ * Both flush rewrite rules exactly once, with no arguments (a true would also hard-flush .htaccess).
+ *
  * @covers STF_Activator
  * @covers STF_Deactivator
  */
 class LifecycleTest extends TestCase {
 
 	/**
-	 * Provides the lifecycle classes and their static callbacks.
+	 * Activate() flushes rewrite rules once, with no arguments.
 	 *
-	 * @return array
+	 * @return void
 	 */
-	public static function provide_lifecycle_callbacks() {
-		return array(
-			'activate'   => array( 'STF_Activator', 'activate' ),
-			'deactivate' => array( 'STF_Deactivator', 'deactivate' ),
-		);
+	public function test_activate_flushes_rewrite_rules_once() {
+		$this->expect_function_strict( 'flush_rewrite_rules', array(), null );
+
+		STF_Activator::activate();
 	}
 
 	/**
-	 * The callback flushes rewrite rules exactly once, with no arguments (a true would also hard-flush .htaccess).
+	 * Deactivate() flushes rewrite rules once, with no arguments.
 	 *
-	 * @dataProvider provide_lifecycle_callbacks
-	 *
-	 * @param string $class_name The lifecycle class.
-	 * @param string $method     Its static callback.
 	 * @return void
 	 */
-	public function test_callback_flushes_rewrite_rules_once( $class_name, $method ) {
+	public function test_deactivate_flushes_rewrite_rules_once() {
 		$this->expect_function_strict( 'flush_rewrite_rules', array(), null );
 
-		$class_name::$method();
+		STF_Deactivator::deactivate();
 	}
 }

@@ -291,34 +291,46 @@ class ScriptsToFooterIntegrationTest extends WP_UnitTestCase {
 	}
 
 	/**
-	 * Stored exclude values and the assertion for where the script prints.
+	 * Stored exclude values that keep the script in the head.
 	 *
-	 * @return array<string, array{0: mixed, 1: string}>
+	 * @return array<string, array{0: mixed}>
 	 */
 	public static function provide_exclude_meta() {
 		return array(
-			'boolean style 1' => array( '1', 'assertKeptInHead' ),
-			'legacy on'       => array( 'on', 'assertKeptInHead' ),
-			'empty'           => array( '', 'assertMovedToFooter' ),
+			'boolean style 1' => array( '1' ),
+			'legacy on'       => array( 'on' ),
 		);
 	}
 
 	/**
-	 * The per-post exclude meta keeps the script in the head, and an empty one does not.
+	 * The per-post exclude meta keeps the script in the head.
 	 *
 	 * @dataProvider provide_exclude_meta
 	 *
-	 * @param mixed  $meta_value The stored meta value.
-	 * @param string $assertion  Where the script is expected to print.
+	 * @param mixed $meta_value The stored meta value.
 	 * @return void
 	 */
-	public function test_post_meta_exclude( $meta_value, $assertion ) {
+	public function test_post_meta_exclude_keeps_script_in_head( $meta_value ) {
 		$post_id = self::factory()->post->create();
 		update_post_meta( $post_id, 'stf_exclude', $meta_value );
 		$this->go_to( get_permalink( $post_id ) );
 		$this->enqueue_test_script();
 
-		$this->$assertion( self::SCRIPT_SRC, $this->render_page() );
+		$this->assertKeptInHead( self::SCRIPT_SRC, $this->render_page() );
+	}
+
+	/**
+	 * An empty exclude meta value does not exclude the post.
+	 *
+	 * @return void
+	 */
+	public function test_post_meta_empty_does_not_exclude() {
+		$post_id = self::factory()->post->create();
+		update_post_meta( $post_id, 'stf_exclude', '' );
+		$this->go_to( get_permalink( $post_id ) );
+		$this->enqueue_test_script();
+
+		$this->assertMovedToFooter( self::SCRIPT_SRC, $this->render_page() );
 	}
 
 	/**

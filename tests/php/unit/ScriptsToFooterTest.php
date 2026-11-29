@@ -28,6 +28,29 @@ class ScriptsToFooterTest extends TestCase {
 	}
 
 	/**
+	 * Stubs $name to record the arguments of each call and return true.
+	 *
+	 * @param string $name The function name.
+	 * @return ArrayObject The argument lists, one per call, in call order.
+	 */
+	private function record_calls( $name ) {
+		$calls = new ArrayObject();
+
+		WP_Mock::userFunction(
+			$name,
+			array(
+				'return' => function ( ...$args ) use ( $calls ) {
+					$calls[] = $args;
+
+					return true;
+				},
+			)
+		);
+
+		return $calls;
+	}
+
+	/**
 	 * Construction queues exactly the documented hooks.
 	 *
 	 * @covers Scripts_To_Footer::__construct
