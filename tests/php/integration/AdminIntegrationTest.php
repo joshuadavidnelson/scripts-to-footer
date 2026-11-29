@@ -51,19 +51,18 @@ class AdminIntegrationTest extends WP_UnitTestCase {
 	}
 
 	/**
-	 * Find the object a hook calls a method on, failing if the hook does not call one.
+	 * Find the object a hook calls a method on, failing the test if the hook does not call one.
 	 *
 	 * @param string $hook       The hook name.
 	 * @param string $class_name The class of the callback object.
 	 * @param string $method     The callback method.
 	 * @return object The callback object.
 	 */
-	private function assert_hooked( $hook, $class_name, $method ) {
+	private function find_hooked( $hook, $class_name, $method ) {
 		$priorities = isset( $GLOBALS['wp_filter'][ $hook ] ) ? $GLOBALS['wp_filter'][ $hook ]->callbacks : array();
 		foreach ( $priorities as $callbacks ) {
 			foreach ( $callbacks as $callback ) {
 				if ( is_array( $callback['function'] ) && $callback['function'][0] instanceof $class_name && $method === $callback['function'][1] ) {
-					$this->assertInstanceOf( $class_name, $callback['function'][0] );
 					return $callback['function'][0];
 				}
 			}
@@ -251,7 +250,7 @@ class AdminIntegrationTest extends WP_UnitTestCase {
 		}
 		$this->assertArrayNotHasKey( 'scripts-to-footer', get_registered_settings() );
 
-		$this->assert_hooked( 'admin_init', 'STF_Admin_Settings', 'page_init' )->page_init();
+		$this->find_hooked( 'admin_init', 'STF_Admin_Settings', 'page_init' )->page_init();
 
 		$this->assertArrayHasKey( 'scripts-to-footer', get_registered_settings() );
 	}
@@ -349,6 +348,6 @@ class AdminIntegrationTest extends WP_UnitTestCase {
 	public function test_action_links_hooked_under_real_basename() {
 		$hook = 'plugin_action_links_' . plugin_basename( realpath( dirname( __DIR__, 3 ) . '/scripts-to-footer.php' ) );
 
-		$this->assert_hooked( $hook, 'STF_Admin', 'plugin_settings_link' );
+		$this->assertInstanceOf( STF_Admin::class, $this->find_hooked( $hook, 'STF_Admin', 'plugin_settings_link' ) );
 	}
 }

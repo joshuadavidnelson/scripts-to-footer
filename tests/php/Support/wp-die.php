@@ -13,8 +13,11 @@
 
 /**
  * Wp_die() terminates the request with exit() in WordPress. Tests can't survive exit(),
- * so this throws instead, letting the exit-terminated paths in uninstall.php be asserted
- * with expectException()/expectExceptionMessage().
+ * so this throws instead, letting the exit-terminated paths in uninstall.php be tested by
+ * catching the exception and checking its message, title and args.
+ *
+ * The exception is built by from_wp_die() because throwing a new exception with these
+ * arguments directly trips the WordPress.Security.EscapeOutput.ExceptionNotEscaped sniff.
  *
  * @param string $message Error message.
  * @param string $title   Error title.

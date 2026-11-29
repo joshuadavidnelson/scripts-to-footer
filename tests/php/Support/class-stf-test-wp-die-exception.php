@@ -27,6 +27,9 @@ class STF_Test_Wp_Die_Exception extends Exception {
 	/**
 	 * Builds the exception for a wp_die() call.
 	 *
+	 * This factory exists so wp_die() does not throw `new` with its own arguments, which the
+	 * ExceptionNotEscaped sniff rejects.
+	 *
 	 * @param mixed $message The wp_die() message, kept as the exception message.
 	 * @param mixed $title   The wp_die() title.
 	 * @param mixed $args    The wp_die() args.

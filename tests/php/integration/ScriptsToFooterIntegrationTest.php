@@ -58,7 +58,8 @@ class ScriptsToFooterIntegrationTest extends WP_UnitTestCase {
 	/**
 	 * Remove the fixtures the base class does not reset.
 	 *
-	 * Hooks, the script queue's next test setup and the current user are restored by WP_UnitTestCase.
+	 * Hooks (including the core wp_head callbacks the plugin removes) and the current user are
+	 * restored by WP_UnitTestCase. The global $wp_scripts is rebuilt in set_up().
 	 *
 	 * @return void
 	 */
