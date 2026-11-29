@@ -98,7 +98,7 @@ The PHP test suites need Composer dependencies (`composer install`).
 composer phpunit                  # unit suite (`composer test` is an alias)
 composer phpunit:coverage         # unit suite with a text coverage report (needs Xdebug)
 composer phpunit:coverage-clover  # writes coverage/php-clover.xml (needs Xdebug)
-node .github/scripts/check-coverage.ts  # fails if line or method coverage is under the floors in quality-thresholds.json
+npm ci && node .github/scripts/check-coverage.ts  # fails if line or method coverage is under the floors in quality-thresholds.json
 ```
 
 CI's Tests workflow runs the unit suite, writes the clover report and enforces the same floors with `check-coverage.ts`. On pull requests it also measures the base branch, and CI's combined PR report shows the coverage and how it changed.
