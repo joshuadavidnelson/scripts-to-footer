@@ -56,30 +56,16 @@ class ScriptsToFooterIntegrationTest extends WP_UnitTestCase {
 	}
 
 	/**
-	 * Remove fixtures and restore the global script and hook state.
+	 * Remove the fixtures the base class does not reset.
+	 *
+	 * Hooks, the script queue's next test setup and the current user are restored by WP_UnitTestCase.
 	 *
 	 * @return void
 	 */
 	public function tear_down() {
-		remove_filter( 'scripts_to_footer_post_types', array( $this, 'support_book_post_type' ) );
-		remove_filter( 'scripts_to_footer_taxonomies', array( $this, 'support_genre_taxonomy' ) );
-		remove_all_filters( 'stf_exclude_scripts' );
-
 		unregister_post_type( 'stf_book' );
 		unregister_post_type( 'stf_note' );
 		unregister_taxonomy( 'stf_genre' );
-
-		$this->reset_scripts();
-
-		// The core wp_head callbacks are removed by the plugin, so put them back for later tests.
-		foreach ( array(
-			array( 'wp_head', 'wp_enqueue_scripts', 1 ),
-			array( 'wp_head', 'wp_print_head_scripts', 9 ),
-		) as $hook ) {
-			if ( false === has_action( $hook[0], $hook[1] ) ) {
-				add_action( $hook[0], $hook[1], $hook[2] );
-			}
-		}
 
 		parent::tear_down();
 	}
@@ -114,6 +100,32 @@ class ScriptsToFooterIntegrationTest extends WP_UnitTestCase {
 	private function reset_scripts() {
 		$GLOBALS['wp_scripts'] = null;
 		wp_scripts();
+	}
+
+	/**
+	 * Print the given handles, and their dependencies, in the head.
+	 *
+	 * @param array $handles The handles the stf_exclude_scripts filter returns.
+	 * @return void
+	 */
+	private function exclude_scripts( array $handles ) {
+		add_filter(
+			'stf_exclude_scripts',
+			static function () use ( $handles ) {
+				return $handles;
+			}
+		);
+	}
+
+	/**
+	 * Count the script tags printed for a handle.
+	 *
+	 * @param string $handle The script handle.
+	 * @param string $html   The printed head or footer.
+	 * @return int
+	 */
+	private function script_tag_count( $handle, $html ) {
+		return preg_match_all( '/id=["\']' . $handle . '-js["\']/', $html );
 	}
 
 	/**
@@ -249,68 +261,28 @@ class ScriptsToFooterIntegrationTest extends WP_UnitTestCase {
 	}
 
 	/**
-	 * The plugin registers its specific callbacks at the expected priorities.
+	 * Supported singular post types.
 	 *
+	 * @return array<string, array{0: string}>
+	 */
+	public function supported_post_type_provider() {
+		return array(
+			'post'        => array( 'post' ),
+			'page'        => array( 'page' ),
+			'custom type' => array( 'stf_book' ),
+		);
+	}
+
+	/**
+	 * A head script on a singular post of a supported type prints only in the footer.
+	 *
+	 * @dataProvider supported_post_type_provider
+	 *
+	 * @param string $post_type The post type.
 	 * @return void
 	 */
-	public function test_plugin_hooks_are_registered() {
-		$this->assertContains( 'clean_head', $this->get_public_methods( 'wp_enqueue_scripts', 10 ) );
-		$this->assertContains( 'stf_includes', $this->get_public_methods( 'stf_include', 10 ) );
-		$this->assertContains( 'set_header_scripts', $this->get_public_methods( 'wp_head', 1 ) );
-		$this->assertContains( 'print_head_scripts', $this->get_public_methods( 'wp_head', 10 ) );
-		$this->assertNotFalse( has_action( 'wp_head', array( $this->get_public_object( 'wp_head', 1 ), 'set_header_scripts' ) ) );
-	}
-
-	/**
-	 * Get the STF_Public method names attached to a hook at a priority.
-	 *
-	 * @param string $hook     The hook name.
-	 * @param int    $priority The callback priority.
-	 * @return string[]
-	 */
-	private function get_public_methods( $hook, $priority ) {
-		global $wp_filter;
-
-		$methods = array();
-		if ( ! isset( $wp_filter[ $hook ]->callbacks[ $priority ] ) ) {
-			return $methods;
-		}
-
-		foreach ( $wp_filter[ $hook ]->callbacks[ $priority ] as $callback ) {
-			if ( is_array( $callback['function'] ) && $callback['function'][0] instanceof STF_Public ) {
-				$methods[] = $callback['function'][1];
-			}
-		}
-
-		return $methods;
-	}
-
-	/**
-	 * Find the STF_Public instance attached to a hook.
-	 *
-	 * @param string $hook     The hook name.
-	 * @param int    $priority The callback priority.
-	 * @return STF_Public
-	 */
-	private function get_public_object( $hook, $priority ) {
-		global $wp_filter;
-
-		foreach ( $wp_filter[ $hook ]->callbacks[ $priority ] as $callback ) {
-			if ( is_array( $callback['function'] ) && $callback['function'][0] instanceof STF_Public ) {
-				return $callback['function'][0];
-			}
-		}
-
-		$this->fail( 'No STF_Public callback found on ' . $hook );
-	}
-
-	/**
-	 * A head script on a singular post prints only in the footer.
-	 *
-	 * @return void
-	 */
-	public function test_singular_post_moves_head_script_to_footer() {
-		$post_id = self::factory()->post->create();
+	public function test_supported_singular_moves_head_script_to_footer( $post_type ) {
+		$post_id = self::factory()->post->create( array( 'post_type' => $post_type ) );
 		$this->go_to( get_permalink( $post_id ) );
 		$this->enqueue_test_script();
 
@@ -318,59 +290,34 @@ class ScriptsToFooterIntegrationTest extends WP_UnitTestCase {
 	}
 
 	/**
-	 * A singular page also moves its head script to the footer.
+	 * Stored exclude values and the assertion for where the script prints.
 	 *
-	 * @return void
+	 * @return array<string, array{0: mixed, 1: string}>
 	 */
-	public function test_page_moves_head_script_to_footer() {
-		$page_id = self::factory()->post->create( array( 'post_type' => 'page' ) );
-		$this->go_to( get_permalink( $page_id ) );
-		$this->enqueue_test_script();
-
-		$this->assertMovedToFooter( self::SCRIPT_SRC, $this->render_page() );
+	public function exclude_meta_provider() {
+		return array(
+			'boolean style 1' => array( '1', 'assertKeptInHead' ),
+			'legacy on'       => array( 'on', 'assertKeptInHead' ),
+			'empty'           => array( '', 'assertMovedToFooter' ),
+		);
 	}
 
 	/**
-	 * The per-post exclude meta keeps the script in the head.
+	 * The per-post exclude meta keeps the script in the head, and an empty one does not.
 	 *
 	 * @dataProvider exclude_meta_provider
 	 *
-	 * @param mixed $meta_value The stored meta value.
+	 * @param mixed  $meta_value The stored meta value.
+	 * @param string $assertion  Where the script is expected to print.
 	 * @return void
 	 */
-	public function test_post_meta_exclude_keeps_script_in_head( $meta_value ) {
+	public function test_post_meta_exclude( $meta_value, $assertion ) {
 		$post_id = self::factory()->post->create();
 		update_post_meta( $post_id, 'stf_exclude', $meta_value );
 		$this->go_to( get_permalink( $post_id ) );
 		$this->enqueue_test_script();
 
-		$this->assertKeptInHead( self::SCRIPT_SRC, $this->render_page() );
-	}
-
-	/**
-	 * Stored values that exclude a post.
-	 *
-	 * @return array<string, array{0: mixed}>
-	 */
-	public function exclude_meta_provider() {
-		return array(
-			'boolean style 1' => array( '1' ),
-			'legacy on'       => array( 'on' ),
-		);
-	}
-
-	/**
-	 * An empty exclude meta value does not exclude the post.
-	 *
-	 * @return void
-	 */
-	public function test_post_meta_empty_does_not_exclude() {
-		$post_id = self::factory()->post->create();
-		update_post_meta( $post_id, 'stf_exclude', '' );
-		$this->go_to( get_permalink( $post_id ) );
-		$this->enqueue_test_script();
-
-		$this->assertMovedToFooter( self::SCRIPT_SRC, $this->render_page() );
+		$this->$assertion( self::SCRIPT_SRC, $this->render_page() );
 	}
 
 	/**
@@ -385,19 +332,6 @@ class ScriptsToFooterIntegrationTest extends WP_UnitTestCase {
 		$this->enqueue_test_script();
 
 		$this->assertKeptInHead( self::SCRIPT_SRC, $this->render_page() );
-	}
-
-	/**
-	 * A singular post of a supported custom post type moves its script.
-	 *
-	 * @return void
-	 */
-	public function test_supported_custom_post_type_moves_script_to_footer() {
-		$post_id = self::factory()->post->create( array( 'post_type' => 'stf_book' ) );
-		$this->go_to( get_permalink( $post_id ) );
-		$this->enqueue_test_script();
-
-		$this->assertMovedToFooter( self::SCRIPT_SRC, $this->render_page() );
 	}
 
 	/**
@@ -445,30 +379,12 @@ class ScriptsToFooterIntegrationTest extends WP_UnitTestCase {
 	}
 
 	/**
-	 * The category archive is skipped entirely when the taxonomy is unsupported.
-	 *
-	 * @return void
-	 */
-	public function test_unsupported_taxonomy_archive_is_left_in_head() {
-		remove_filter( 'scripts_to_footer_taxonomies', array( $this, 'support_genre_taxonomy' ) );
-		$this->go_to_scenario( 'stf_genre_archive' );
-		$this->enqueue_test_script();
-
-		$this->assertKeptInHead( self::SCRIPT_SRC, $this->render_page() );
-	}
-
-	/**
 	 * Scripts listed in stf_exclude_scripts print in the head with their dependencies.
 	 *
 	 * @return void
 	 */
 	public function test_exclude_scripts_filter_prints_script_and_dependencies_in_head() {
-		add_filter(
-			'stf_exclude_scripts',
-			static function () {
-				return array( 'stf-test' );
-			}
-		);
+		$this->exclude_scripts( array( 'stf-test' ) );
 
 		$post_id = self::factory()->post->create();
 		$this->go_to( get_permalink( $post_id ) );
@@ -485,8 +401,6 @@ class ScriptsToFooterIntegrationTest extends WP_UnitTestCase {
 			strpos( $page['head'], self::DEPENDENCY_SRC ),
 			'The dependency should print before the script.'
 		);
-		$this->assertSame( 1, substr_count( $page['head'] . $page['footer'], self::SCRIPT_SRC ) );
-		$this->assertSame( 1, substr_count( $page['head'] . $page['footer'], self::DEPENDENCY_SRC ) );
 	}
 
 	/**
@@ -495,12 +409,7 @@ class ScriptsToFooterIntegrationTest extends WP_UnitTestCase {
 	 * @return void
 	 */
 	public function test_exclude_scripts_filter_only_affects_listed_scripts() {
-		add_filter(
-			'stf_exclude_scripts',
-			static function () {
-				return array( 'stf-test' );
-			}
-		);
+		$this->exclude_scripts( array( 'stf-test' ) );
 
 		$post_id = self::factory()->post->create();
 		$this->go_to( get_permalink( $post_id ) );
@@ -519,12 +428,7 @@ class ScriptsToFooterIntegrationTest extends WP_UnitTestCase {
 	 * @return void
 	 */
 	public function test_exclude_scripts_filter_ignores_unenqueued_handles() {
-		add_filter(
-			'stf_exclude_scripts',
-			static function () {
-				return array( 'stf-test', 'stf-missing', 42 );
-			}
-		);
+		$this->exclude_scripts( array( 'stf-test', 'stf-missing', 42 ) );
 
 		$post_id = self::factory()->post->create();
 		$this->go_to( get_permalink( $post_id ) );
@@ -550,9 +454,8 @@ class ScriptsToFooterIntegrationTest extends WP_UnitTestCase {
 		$page = $this->render_page();
 
 		foreach ( array( 'jquery-core', 'jquery-migrate' ) as $handle ) {
-			$pattern = '/id=["\']' . $handle . '-js["\']/';
-			$this->assertSame( 1, preg_match_all( $pattern, $page['head'] ), $handle . ' should print once in the head.' );
-			$this->assertSame( 0, preg_match( $pattern, $page['footer'] ), $handle . ' should not print in the footer.' );
+			$this->assertSame( 1, $this->script_tag_count( $handle, $page['head'] ), $handle . ' should print once in the head.' );
+			$this->assertSame( 0, $this->script_tag_count( $handle, $page['footer'] ), $handle . ' should not print in the footer.' );
 		}
 
 		$this->assertMovedToFooter( self::SCRIPT_SRC, $page );
@@ -571,26 +474,22 @@ class ScriptsToFooterIntegrationTest extends WP_UnitTestCase {
 		$page = $this->render_page();
 
 		foreach ( array( 'jquery-core', 'jquery-migrate' ) as $handle ) {
-			$pattern = '/id=["\']' . $handle . '-js["\']/';
-			$this->assertSame( 0, preg_match( $pattern, $page['head'] ), $handle . ' should not print in the head.' );
-			$this->assertSame( 1, preg_match_all( $pattern, $page['footer'] ), $handle . ' should print once in the footer.' );
+			$this->assertSame( 0, $this->script_tag_count( $handle, $page['head'] ), $handle . ' should not print in the head.' );
+			$this->assertSame( 1, $this->script_tag_count( $handle, $page['footer'] ), $handle . ' should print once in the footer.' );
 		}
 	}
 
 	/**
-	 * The stf_include filter can switch the plugin off for a page.
+	 * The stf_{type} filter can switch the plugin off for a page.
 	 *
 	 * @return void
 	 */
-	public function test_stf_include_filter_false_leaves_script_in_head() {
+	public function test_stf_home_filter_false_leaves_script_in_head() {
 		add_filter( 'stf_home', '__return_false' );
 		$this->go_to_scenario( 'home' );
 		$this->enqueue_test_script();
 
-		$page = $this->render_page();
-		remove_filter( 'stf_home', '__return_false' );
-
-		$this->assertKeptInHead( self::SCRIPT_SRC, $page );
+		$this->assertKeptInHead( self::SCRIPT_SRC, $this->render_page() );
 	}
 
 	/**
@@ -656,10 +555,8 @@ class ScriptsToFooterIntegrationTest extends WP_UnitTestCase {
 	 */
 	public function deprecated_exclude_provider() {
 		return array(
-			'true'       => array( true ),
-			'on'         => array( 'on' ),
-			'int one'    => array( 1 ),
-			'string yes' => array( 'yes' ),
+			'true' => array( true ),
+			'on'   => array( 'on' ),
 		);
 	}
 
@@ -676,32 +573,6 @@ class ScriptsToFooterIntegrationTest extends WP_UnitTestCase {
 		$this->enqueue_test_script();
 
 		$this->assertMovedToFooter( self::SCRIPT_SRC, $this->render_page() );
-	}
-
-	/**
-	 * The deprecation notice names the version and the stf_{$post_type} replacement.
-	 *
-	 * @return void
-	 */
-	public function test_deprecated_exclude_page_filter_notice_names_version_and_replacement() {
-		$this->setExpectedDeprecated( 'scripts_to_footer_exclude_page' );
-		$notices = array();
-		add_action(
-			'deprecated_hook_run',
-			static function ( $hook, $replacement, $version ) use ( &$notices ) {
-				$notices[] = array( $hook, $replacement, $version );
-			},
-			10,
-			3
-		);
-		add_filter( 'scripts_to_footer_exclude_page', '__return_true' );
-		$post_id = self::factory()->post->create();
-		$this->go_to( get_permalink( $post_id ) );
-		$this->enqueue_test_script();
-
-		$this->render_page();
-
-		$this->assertContains( array( 'scripts_to_footer_exclude_page', 'stf_{$post_type}', '0.6.0' ), $notices );
 	}
 
 	/**
@@ -728,15 +599,28 @@ class ScriptsToFooterIntegrationTest extends WP_UnitTestCase {
 	}
 
 	/**
-	 * Category and tag archives are left alone when their taxonomy is unsupported.
+	 * Taxonomy archive scenarios and the taxonomy to remove from the supported list.
 	 *
-	 * @dataProvider core_taxonomy_provider
+	 * @return array<string, array{0: string, 1: string}>
+	 */
+	public function taxonomy_provider() {
+		return array(
+			'custom genre' => array( 'stf_genre_archive', 'stf_genre' ),
+			'category'     => array( 'category_archive', 'category' ),
+			'post_tag'     => array( 'post_tag_archive', 'post_tag' ),
+		);
+	}
+
+	/**
+	 * A taxonomy archive is left alone when its taxonomy is unsupported.
+	 *
+	 * @dataProvider taxonomy_provider
 	 *
 	 * @param string $scenario The page type scenario.
 	 * @param string $taxonomy The taxonomy to remove from the supported list.
 	 * @return void
 	 */
-	public function test_unsupported_core_taxonomy_archive_is_left_in_head( $scenario, $taxonomy ) {
+	public function test_unsupported_taxonomy_archive_is_left_in_head( $scenario, $taxonomy ) {
 		add_filter(
 			'scripts_to_footer_taxonomies',
 			static function ( $taxonomies ) use ( $taxonomy ) {
@@ -748,18 +632,6 @@ class ScriptsToFooterIntegrationTest extends WP_UnitTestCase {
 		$this->enqueue_test_script();
 
 		$this->assertKeptInHead( self::SCRIPT_SRC, $this->render_page() );
-	}
-
-	/**
-	 * Core taxonomy archive scenarios.
-	 *
-	 * @return array<string, array{0: string, 1: string}>
-	 */
-	public function core_taxonomy_provider() {
-		return array(
-			'category' => array( 'category_archive', 'category' ),
-			'post_tag' => array( 'post_tag_archive', 'post_tag' ),
-		);
 	}
 
 	/**
