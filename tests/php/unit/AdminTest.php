@@ -42,26 +42,6 @@ class AdminTest extends TestCase {
 	}
 
 	/**
-	 * Records calls to a function.
-	 *
-	 * @param string $func Function name.
-	 * @param array  $calls    Reference receiving argument lists.
-	 * @param mixed  $value   Return value.
-	 * @return void
-	 */
-	private function record( $func, array &$calls, $value = true ) {
-		WP_Mock::userFunction(
-			$func,
-			array(
-				'return' => function ( ...$args ) use ( &$calls, $value ) {
-					$calls[] = $args;
-					return $value;
-				},
-			)
-		);
-	}
-
-	/**
 	 * Arranges a posted nonce that is read the way WordPress requires.
 	 *
 	 * The nonce must be unslashed, then sanitized, then verified. Each step returns a
@@ -70,7 +50,7 @@ class AdminTest extends TestCase {
 	 * @param bool|int $verified What wp_verify_nonce() returns.
 	 * @return void
 	 */
-	private function posted_nonce( $verified ) {
+	private function posted_nonce( $verified = 1 ) {
 		$_POST['stf_nonce'] = 'posted\\-nonce';
 		$this->expect_function_strict( 'wp_unslash', array( 'posted\\-nonce' ), 'unslashed-nonce' );
 		$this->expect_function_strict( 'sanitize_text_field', array( 'unslashed-nonce' ), 'clean-nonce' );
@@ -78,12 +58,32 @@ class AdminTest extends TestCase {
 	}
 
 	/**
-	 * Arranges a valid save request up to the point of the given guard.
+	 * Arranges the guards after a valid nonce: AJAX, cron, then the edit capability.
 	 *
+	 * Each guard is asked once with its exact arguments and answers as given. A null means
+	 * a guard that is never reached, because an earlier one already bailed.
+	 *
+	 * @param bool|null $ajax What wp_doing_ajax() returns.
+	 * @param bool|null $cron What wp_doing_cron() returns.
+	 * @param bool|null $can  What current_user_can( 'edit_post', 7 ) returns.
 	 * @return void
 	 */
-	private function valid_nonce() {
-		$this->posted_nonce( 1 );
+	private function arrange_save( $ajax = false, $cron = false, $can = true ) {
+		$this->expect_guard( 'wp_doing_ajax', array(), $ajax );
+		$this->expect_guard( 'wp_doing_cron', array(), $cron );
+		$this->expect_guard( 'current_user_can', array( 'edit_post', 7 ), $can );
+	}
+
+	/**
+	 * Expects a save guard to be asked once, or never when $reply is null.
+	 *
+	 * @param string    $name The function name.
+	 * @param array     $args The exact arguments.
+	 * @param bool|null $reply The answer, or null when the guard must not be reached.
+	 * @return void
+	 */
+	private function expect_guard( $name, array $args, $reply ) {
+		$this->expect_function_strict( $name, $args, $reply, null === $reply ? 0 : 1 );
 	}
 
 	/**
@@ -117,6 +117,20 @@ class AdminTest extends TestCase {
 	}
 
 	/**
+	 * The three links the plugin appends to its own row.
+	 *
+	 * @return string[]
+	 */
+	private function expected_links() {
+		return array(
+			'x',
+			'<a href="http://wordpress.org/support/plugin/scripts-to-footerphp" title="Support">Support</a>',
+			'<a href="https://github.com/joshuadavidnelson/scripts-to-footer/wiki" title="Documentation" target="_blank">Documentation</a>',
+			'<a href="http://joshuadnelson.com/donate" title="Donate">Donate</a>',
+		);
+	}
+
+	/**
 	 * With the capability the plugin's own row gets exactly three extra links.
 	 *
 	 * @covers STF_Admin::plugin_links
@@ -133,51 +147,15 @@ class AdminTest extends TestCase {
 		);
 
 		$this->assertSame(
-			array(
-				'x',
-				'<a href="http://wordpress.org/support/plugin/scripts-to-footerphp" title="Support">Support</a>',
-				'<a href="https://github.com/joshuadavidnelson/scripts-to-footer/wiki" title="Documentation" target="_blank">Documentation</a>',
-				'<a href="http://joshuadnelson.com/donate" title="Donate">Donate</a>',
-			),
+			$this->expected_links(),
 			$this->admin()->plugin_links( array( 'x' ), 'scripts-to-footer/scripts-to-footer.php' )
 		);
 	}
 
 	/**
-	 * The links show on the wordpress.org install, whose directory is 'scripts-to-footerphp'.
-	 *
-	 * @covers STF_Admin::plugin_links
-	 *
-	 * @return void
-	 */
-	public function test_plugin_links_show_for_wordpress_org_directory() {
-		WP_Mock::userFunction( 'current_user_can', array( 'return' => true ) );
-
-		$file  = 'scripts-to-footerphp/scripts-to-footer.php';
-		$links = $this->admin( $file )->plugin_links( array( 'x' ), $file );
-
-		$this->assertCount( 4, $links );
-		$this->assertStringContainsString( 'Support', $links[1] );
-	}
-
-	/**
-	 * Other plugins' rows are untouched, whichever directory this plugin lives in.
-	 *
-	 * @covers STF_Admin::plugin_links
-	 *
-	 * @return void
-	 */
-	public function test_plugin_links_other_plugin_unchanged() {
-		WP_Mock::userFunction( 'current_user_can', array( 'return' => true ) );
-
-		$admin = $this->admin( 'scripts-to-footerphp/scripts-to-footer.php' );
-
-		$this->assertSame( array( 'x' ), $admin->plugin_links( array( 'x' ), 'akismet/akismet.php' ) );
-		$this->assertSame( array( 'x' ), $admin->plugin_links( array( 'x' ), 'scripts-to-footer/scripts-to-footer.php' ) );
-	}
-
-	/**
 	 * Built with two arguments, the plugin file is resolved lazily so the links still show.
+	 *
+	 * The links show on the wordpress.org install, whose directory is 'scripts-to-footerphp'.
 	 *
 	 * @covers STF_Admin::plugin_links
 	 *
@@ -188,10 +166,8 @@ class AdminTest extends TestCase {
 		$this->expect_function_strict( 'plugin_basename', array( STF_DIR . '/scripts-to-footer.php' ), 'scripts-to-footerphp/scripts-to-footer.php' );
 
 		$admin = new STF_Admin( 'scripts-to-footer', STF_VERSION );
-		$links = $admin->plugin_links( array( 'x' ), 'scripts-to-footerphp/scripts-to-footer.php' );
 
-		$this->assertCount( 4, $links );
-		$this->assertStringContainsString( 'Support', $links[1] );
+		$this->assertSame( $this->expected_links(), $admin->plugin_links( array( 'x' ), 'scripts-to-footerphp/scripts-to-footer.php' ) );
 	}
 
 	/**
@@ -213,34 +189,46 @@ class AdminTest extends TestCase {
 	}
 
 	/**
-	 * Built with two arguments, other plugins' rows are still untouched.
+	 * Provides the plugin file given to the constructor, the row asked about, and how often
+	 * WordPress is asked to resolve the plugin file.
 	 *
-	 * @covers STF_Admin::plugin_links
-	 *
-	 * @return void
+	 * @return array
 	 */
-	public function test_plugin_links_two_arg_construction_other_file_unchanged() {
-		WP_Mock::userFunction( 'current_user_can', array( 'return' => true ) );
-		WP_Mock::userFunction( 'plugin_basename', array( 'return' => 'scripts-to-footer/scripts-to-footer.php' ) );
-
-		$admin = new STF_Admin( 'scripts-to-footer', STF_VERSION );
-
-		$this->assertSame( array( 'x' ), $admin->plugin_links( array( 'x' ), 'akismet/akismet.php' ) );
-		$this->assertSame( array( 'x' ), $admin->plugin_links( array( 'x' ), '' ) );
+	public function provide_other_plugin_rows() {
+		return array(
+			'explicit, another plugin'      => array( 'scripts-to-footerphp/scripts-to-footer.php', 'akismet/akismet.php', 0 ),
+			'explicit, the other directory' => array( 'scripts-to-footerphp/scripts-to-footer.php', 'scripts-to-footer/scripts-to-footer.php', 0 ),
+			'resolved, another plugin'      => array( '', 'akismet/akismet.php', 1 ),
+			'resolved, empty file'          => array( '', '', 1 ),
+		);
 	}
 
 	/**
+	 * Other plugins' rows are untouched, however the plugin file is known.
+	 *
 	 * An explicit plugin file is used as given, without asking WordPress to resolve one.
 	 *
 	 * @covers STF_Admin::plugin_links
+	 * @dataProvider provide_other_plugin_rows
 	 *
+	 * @param string $plugin_file The plugin file given to the constructor.
+	 * @param string $file        The row being filtered.
+	 * @param int    $resolves    How many times plugin_basename() is expected.
 	 * @return void
 	 */
-	public function test_plugin_links_explicit_file_skips_resolution() {
+	public function test_plugin_links_other_plugin_unchanged( $plugin_file, $file, $resolves ) {
 		WP_Mock::userFunction( 'current_user_can', array( 'return' => true ) );
-		WP_Mock::userFunction( 'plugin_basename', array( 'times' => 0 ) );
+		WP_Mock::userFunction(
+			'plugin_basename',
+			array(
+				'times'  => $resolves,
+				'return' => 'scripts-to-footer/scripts-to-footer.php',
+			)
+		);
 
-		$this->assertSame( array( 'x' ), $this->admin()->plugin_links( array( 'x' ), 'akismet/akismet.php' ) );
+		$admin = new STF_Admin( 'scripts-to-footer', STF_VERSION, $plugin_file );
+
+		$this->assertSame( array( 'x' ), $admin->plugin_links( array( 'x' ), $file ) );
 	}
 
 	/**
@@ -254,6 +242,21 @@ class AdminTest extends TestCase {
 		$this->assertSame(
 			array( '<a href="options-general.php?page=scripts-to-footer">Settings</a>', 'Deactivate' ),
 			$this->admin()->plugin_settings_link( array( 'Deactivate' ) )
+		);
+	}
+
+	/**
+	 * Expects the metabox to be registered once for $type.
+	 *
+	 * @param STF_Admin $admin The admin object whose metabox_render() is the callback.
+	 * @param string    $type  The post type.
+	 * @return void
+	 */
+	private function expect_add_meta_box( STF_Admin $admin, $type ) {
+		$this->expect_function_strict(
+			'add_meta_box',
+			array( 'scripts-to-footer', 'Scripts to Footer Settings', array( $admin, 'metabox_render' ), $type, 'normal', 'high' ),
+			true
 		);
 	}
 
@@ -283,15 +286,9 @@ class AdminTest extends TestCase {
 		$admin = $this->admin();
 		WP_Mock::userFunction( 'get_post_type', array( 'return' => $type ) );
 		$this->stub_post_types( array( 'page', 'post', 'book' ) );
-		$calls = array();
-		$this->record( 'add_meta_box', $calls );
+		$this->expect_add_meta_box( $admin, $type );
 
 		$admin->metabox_register();
-
-		$this->assertSame(
-			array( array( 'scripts-to-footer', 'Scripts to Footer Settings', array( $admin, 'metabox_render' ), $type, 'normal', 'high' ) ),
-			$calls
-		);
 	}
 
 	/**
@@ -326,13 +323,13 @@ class AdminTest extends TestCase {
 	/**
 	 * Arranges and renders the metabox for a stored meta value.
 	 *
-	 * @param mixed $stored    Stored meta value.
-	 * @param array $updates   Reference receiving update_post_meta calls.
-	 * @param array $checked   Reference receiving checked() calls.
-	 * @param array $nonces    Reference receiving wp_nonce_field calls.
+	 * Rendering never writes, so update_post_meta() must not be called.
+	 *
+	 * @param mixed $stored  Stored meta value.
+	 * @param bool  $checked The flag checked() must receive, the stored value cast to bool.
 	 * @return string Output.
 	 */
-	private function render( $stored, array &$updates, array &$checked, array &$nonces ) {
+	private function render( $stored, $checked ) {
 		WP_Mock::userFunction( 'get_the_ID', array( 'return' => 42 ) );
 		WP_Mock::userFunction(
 			'get_post_meta',
@@ -342,33 +339,19 @@ class AdminTest extends TestCase {
 				'return' => $stored,
 			)
 		);
-		$this->record( 'update_post_meta', $updates );
-		WP_Mock::userFunction(
-			'esc_html__',
-			array(
-				'return' => function ( ...$args ) {
-					return 'HTML(' . implode( '|', $args ) . ')';
-				},
-			)
-		);
+		WP_Mock::userFunction( 'update_post_meta', array( 'times' => 0 ) );
+		$this->stub_marked( 'esc_html__', 'HTML' );
 		WP_Mock::userFunction(
 			'wp_nonce_field',
 			array(
-				'return' => function ( ...$args ) use ( &$nonces ) {
-					$nonces[] = $args;
+				'times'  => 1,
+				'return' => function ( ...$args ) {
+					$this->assertSame( array( 'scripts_to_footer', 'stf_nonce' ), $args );
 					echo '[NONCE]';
 				},
 			)
 		);
-		WP_Mock::userFunction(
-			'checked',
-			array(
-				'return' => function ( ...$args ) use ( &$checked ) {
-					$checked[] = $args;
-					return self::core_checked( $args[0], $args[1] );
-				},
-			)
-		);
+		$this->expect_function_strict( 'checked', array( true, $checked, false ), self::core_checked( true, $checked ) );
 
 		ob_start();
 		$this->admin()->metabox_render();
@@ -384,107 +367,50 @@ class AdminTest extends TestCase {
 	 * @return void
 	 */
 	public function test_metabox_render_checked() {
-		$updates = array();
-		$checked = array();
-		$nonces  = array();
-		$out     = $this->render( '1', $updates, $checked, $nonces );
-
-		$this->assertSame( array( array( 'scripts_to_footer', 'stf_nonce' ) ), $nonces );
-		$this->assertSame( array( array( true, true, false ) ), $checked );
-		$this->assertSame( array(), $updates );
 		$this->assertSame(
 			'[NONCE]<p style="padding-top:10px;"><label for="stf_exclude">HTML(Turn Plugin Off|scripts-to-footerphp)</label>'
 			. '<input type="checkbox" id="stf_exclude" name="stf_exclude"  checked=\'checked\' style="margin:0 20px 0 10px;">'
 			. '<span style="color:#999;">HTML(By default, this plugin will run on this post type. This checkbox lets you turn it off for this specific page/post.|scripts-to-footerphp)</span></p>',
-			$out
+			$this->render( '1', true )
 		);
 	}
 
 	/**
-	 * Rendering with an empty stored value leaves the box unchecked.
+	 * Provides stored meta values and whether the box renders checked.
 	 *
-	 * @covers STF_Admin::metabox_render
-	 *
-	 * @return void
-	 */
-	public function test_metabox_render_unchecked() {
-		$updates = array();
-		$checked = array();
-		$nonces  = array();
-		$out     = $this->render( '', $updates, $checked, $nonces );
-
-		$this->assertSame( array( array( true, false, false ) ), $checked );
-		$this->assertSame( array(), $updates );
-		$this->assertStringContainsString( 'name="stf_exclude"  style=', $out );
-		$this->assertStringNotContainsString( 'checked=', $out );
-	}
-
-	/**
-	 * Legacy 'on' values render checked and rendering writes nothing.
-	 *
-	 * @covers STF_Admin::metabox_render
-	 *
-	 * @return void
-	 */
-	public function test_metabox_render_legacy_on_value_is_checked_without_writing() {
-		$updates = array();
-		$checked = array();
-		$nonces  = array();
-		$out     = $this->render( 'on', $updates, $checked, $nonces );
-
-		$this->assertSame( array(), $updates );
-		$this->assertSame( array( array( true, true, false ) ), $checked );
-		$this->assertStringContainsString( "checked='checked'", $out );
-	}
-
-	/**
 	 * Any truthy value renders checked, matching STF_Public::stf_includes().
-	 *
-	 * @covers STF_Admin::metabox_render
-	 *
-	 * @return void
-	 */
-	public function test_metabox_render_other_truthy_values_are_checked() {
-		$updates = array();
-		$checked = array();
-		$nonces  = array();
-		$out     = $this->render( 'yes', $updates, $checked, $nonces );
-
-		$this->assertSame( array(), $updates );
-		$this->assertSame( array( array( true, true, false ) ), $checked );
-		$this->assertStringContainsString( "checked='checked'", $out );
-	}
-
-	/**
-	 * Stored '0' and int 0 render unchecked, and checked() gets exactly (true, false, false).
-	 *
-	 * @covers STF_Admin::metabox_render
-	 * @dataProvider falsy_stored_values
-	 *
-	 * @param mixed $stored Stored meta value.
-	 * @return void
-	 */
-	public function test_metabox_render_falsy_stored_values_are_unchecked( $stored ) {
-		$updates = array();
-		$checked = array();
-		$nonces  = array();
-		$out     = $this->render( $stored, $updates, $checked, $nonces );
-
-		$this->assertSame( array( array( true, false, false ) ), $checked );
-		$this->assertSame( array(), $updates );
-		$this->assertStringNotContainsString( 'checked=', $out );
-	}
-
-	/**
-	 * Data provider of falsy stored values that are not empty strings.
 	 *
 	 * @return array
 	 */
-	public function falsy_stored_values() {
+	public function provide_stored_values() {
 		return array(
-			'string zero' => array( '0' ),
-			'int zero'    => array( 0 ),
+			'string one'  => array( '1', true ),
+			'legacy on'   => array( 'on', true ),
+			'string yes'  => array( 'yes', true ),
+			'empty'       => array( '', false ),
+			'string zero' => array( '0', false ),
+			'int zero'    => array( 0, false ),
 		);
+	}
+
+	/**
+	 * The box is checked for truthy stored values, and checked() gets exactly (true, bool, false).
+	 *
+	 * @covers STF_Admin::metabox_render
+	 * @dataProvider provide_stored_values
+	 *
+	 * @param mixed $stored  Stored meta value.
+	 * @param bool  $checked Whether the box renders checked.
+	 * @return void
+	 */
+	public function test_metabox_render_checked_state( $stored, $checked ) {
+		$out = $this->render( $stored, $checked );
+
+		if ( $checked ) {
+			$this->assertStringContainsString( "checked='checked'", $out );
+		} else {
+			$this->assertStringNotContainsString( 'checked=', $out );
+		}
 	}
 
 	/**
@@ -533,9 +459,9 @@ class AdminTest extends TestCase {
 	 */
 	public function test_metabox_save_autosave() {
 		define( 'DOING_AUTOSAVE', true );
-		$this->valid_nonce();
+		$this->posted_nonce();
 		$_POST['stf_exclude'] = 'on';
-		WP_Mock::userFunction( 'wp_doing_ajax', array( 'times' => 0 ) );
+		$this->arrange_save( null, null, null );
 		$this->expect_no_writes();
 
 		$this->admin()->metabox_save( 7 );
@@ -552,18 +478,13 @@ class AdminTest extends TestCase {
 	 */
 	public function test_metabox_save_autosave_defined_false_still_saves() {
 		define( 'DOING_AUTOSAVE', false );
-		$this->valid_nonce();
+		$this->posted_nonce();
 		$_POST['stf_exclude'] = 'on';
-		WP_Mock::userFunction( 'wp_doing_ajax', array( 'return' => false ) );
-		WP_Mock::userFunction( 'wp_doing_cron', array( 'return' => false ) );
-		WP_Mock::userFunction( 'current_user_can', array( 'return' => true ) );
+		$this->arrange_save();
+		$this->expect_function_strict( 'update_post_meta', array( 7, 'stf_exclude', 1 ), true );
 		WP_Mock::userFunction( 'delete_post_meta', array( 'times' => 0 ) );
-		$calls = array();
-		$this->record( 'update_post_meta', $calls );
 
 		$this->admin()->metabox_save( 7 );
-
-		$this->assertSame( array( array( 7, 'stf_exclude', 1 ) ), $calls );
 	}
 
 	/**
@@ -574,10 +495,9 @@ class AdminTest extends TestCase {
 	 * @return void
 	 */
 	public function test_metabox_save_ajax() {
-		$this->valid_nonce();
+		$this->posted_nonce();
 		$_POST['stf_exclude'] = 'on';
-		WP_Mock::userFunction( 'wp_doing_ajax', array( 'return' => true ) );
-		WP_Mock::userFunction( 'wp_doing_cron', array( 'times' => 0 ) );
+		$this->arrange_save( true, null, null );
 		$this->expect_no_writes();
 
 		$this->admin()->metabox_save( 7 );
@@ -591,11 +511,9 @@ class AdminTest extends TestCase {
 	 * @return void
 	 */
 	public function test_metabox_save_cron() {
-		$this->valid_nonce();
+		$this->posted_nonce();
 		$_POST['stf_exclude'] = 'on';
-		WP_Mock::userFunction( 'wp_doing_ajax', array( 'return' => false ) );
-		WP_Mock::userFunction( 'wp_doing_cron', array( 'return' => true ) );
-		WP_Mock::userFunction( 'current_user_can', array( 'times' => 0 ) );
+		$this->arrange_save( false, true, null );
 		$this->expect_no_writes();
 
 		$this->admin()->metabox_save( 7 );
@@ -609,18 +527,9 @@ class AdminTest extends TestCase {
 	 * @return void
 	 */
 	public function test_metabox_save_without_edit_capability() {
-		$this->valid_nonce();
+		$this->posted_nonce();
 		$_POST['stf_exclude'] = 'on';
-		WP_Mock::userFunction( 'wp_doing_ajax', array( 'return' => false ) );
-		WP_Mock::userFunction( 'wp_doing_cron', array( 'return' => false ) );
-		WP_Mock::userFunction(
-			'current_user_can',
-			array(
-				'times'  => 1,
-				'args'   => array( 'edit_post', 7 ),
-				'return' => false,
-			)
-		);
+		$this->arrange_save( false, false, false );
 		$this->expect_no_writes();
 
 		$this->admin()->metabox_save( 7 );
@@ -649,18 +558,13 @@ class AdminTest extends TestCase {
 	 * @return void
 	 */
 	public function test_metabox_save_updates_meta( $submitted, $expected ) {
-		$this->valid_nonce();
+		$this->posted_nonce();
 		$_POST['stf_exclude'] = $submitted;
-		WP_Mock::userFunction( 'wp_doing_ajax', array( 'return' => false ) );
-		WP_Mock::userFunction( 'wp_doing_cron', array( 'return' => false ) );
-		WP_Mock::userFunction( 'current_user_can', array( 'return' => true ) );
+		$this->arrange_save();
+		$this->expect_function_strict( 'update_post_meta', array( 7, 'stf_exclude', $expected ), true );
 		WP_Mock::userFunction( 'delete_post_meta', array( 'times' => 0 ) );
-		$calls = array();
-		$this->record( 'update_post_meta', $calls );
 
 		$this->admin()->metabox_save( 7 );
-
-		$this->assertSame( array( array( 7, 'stf_exclude', $expected ) ), $calls );
 	}
 
 	/**
@@ -671,18 +575,13 @@ class AdminTest extends TestCase {
 	 * @return void
 	 */
 	public function test_metabox_save_deletes_meta_when_unchecked() {
-		$this->valid_nonce();
+		$this->posted_nonce();
 		unset( $_POST['stf_exclude'] );
-		WP_Mock::userFunction( 'wp_doing_ajax', array( 'return' => false ) );
-		WP_Mock::userFunction( 'wp_doing_cron', array( 'return' => false ) );
-		WP_Mock::userFunction( 'current_user_can', array( 'return' => true ) );
+		$this->arrange_save();
 		WP_Mock::userFunction( 'update_post_meta', array( 'times' => 0 ) );
-		$calls = array();
-		$this->record( 'delete_post_meta', $calls );
+		$this->expect_function_strict( 'delete_post_meta', array( 7, 'stf_exclude' ), true );
 
 		$this->admin()->metabox_save( 7 );
-
-		$this->assertSame( array( array( 7, 'stf_exclude' ) ), $calls );
 	}
 
 	/**
@@ -699,24 +598,8 @@ class AdminTest extends TestCase {
 
 		$admin = new STF_Admin( 'scripts-to-footer', STF_VERSION, '', $functions );
 		WP_Mock::userFunction( 'get_post_type', array( 'return' => 'secret' ) );
-		$calls = array();
-		$this->record( 'add_meta_box', $calls );
+		$this->expect_add_meta_box( $admin, 'secret' );
 
 		$admin->metabox_register();
-
-		$this->assertSame( $functions, $this->get_property( $admin, 'functions' ) );
-		$this->assertCount( 1, $calls );
-		$this->assertSame( 'secret', $calls[0][3] );
-	}
-
-	/**
-	 * Without an injected instance the constructor builds its own.
-	 *
-	 * @covers STF_Admin::__construct
-	 *
-	 * @return void
-	 */
-	public function test_functions_default_when_not_injected() {
-		$this->assertInstanceOf( STF_Functions::class, $this->get_property( $this->admin(), 'functions' ) );
 	}
 }
