@@ -49,6 +49,7 @@ class FunctionsTest extends TestCase {
 			'unlisted'         => array( array( 'page', 'book' ), 'post', false ),
 			'non-array filter' => array( 'page', 'page', false ),
 			'case sensitive'   => array( array( 'page' ), 'Page', false ),
+			'empty list'       => array( array(), 'page', false ),
 			'bool in list'     => array( array( 'page', true ), 'book', false ),
 			'int in list'      => array( array( 123 ), 123, false ),
 		);
@@ -101,6 +102,7 @@ class FunctionsTest extends TestCase {
 		return array(
 			'listed'           => array( array( 'category', 'genre' ), 'genre', true ),
 			'unlisted'         => array( array( 'category', 'genre' ), 'post_tag', false ),
+			'empty list'       => array( array(), 'category', false ),
 			'bool in list'     => array( array( 'category', true ), 'genre', false ),
 			'int in list'      => array( array( 123 ), 123, false ),
 			'non-array filter' => array( 'category', 'category', false ),

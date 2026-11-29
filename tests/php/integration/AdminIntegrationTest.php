@@ -348,6 +348,8 @@ class AdminIntegrationTest extends WP_UnitTestCase {
 	public function test_action_links_hooked_under_real_basename() {
 		$hook = 'plugin_action_links_' . plugin_basename( realpath( dirname( __DIR__, 3 ) . '/scripts-to-footer.php' ) );
 
-		$this->assertInstanceOf( STF_Admin::class, $this->find_hooked( $hook, 'STF_Admin', 'plugin_settings_link' ) );
+		$admin = $this->find_hooked( $hook, 'STF_Admin', 'plugin_settings_link' );
+
+		$this->assertSame( 10, has_filter( $hook, array( $admin, 'plugin_settings_link' ) ) );
 	}
 }

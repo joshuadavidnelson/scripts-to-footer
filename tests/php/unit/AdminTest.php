@@ -330,7 +330,7 @@ class AdminTest extends TestCase {
 	 * @param bool  $checked The flag checked() must receive, the stored value cast to bool.
 	 * @return string Output.
 	 */
-	private function render( $stored, $checked ) {
+	private function render_expecting_checked( $stored, $checked ) {
 		WP_Mock::userFunction( 'get_the_ID', array( 'return' => 42 ) );
 		WP_Mock::userFunction(
 			'get_post_meta',
@@ -372,7 +372,7 @@ class AdminTest extends TestCase {
 			'[NONCE]<p style="padding-top:10px;"><label for="stf_exclude">HTML(Turn Plugin Off|scripts-to-footerphp)</label>'
 			. '<input type="checkbox" id="stf_exclude" name="stf_exclude"  checked=\'checked\' style="margin:0 20px 0 10px;">'
 			. '<span style="color:#999;">HTML(By default, this plugin will run on this post type. This checkbox lets you turn it off for this specific page/post.|scripts-to-footerphp)</span></p>',
-			$this->render( '1', true )
+			$this->render_expecting_checked( '1', true )
 		);
 	}
 
@@ -405,7 +405,7 @@ class AdminTest extends TestCase {
 	 * @return void
 	 */
 	public function test_metabox_render_checked_state( $stored, $checked ) {
-		$out = $this->render( $stored, $checked );
+		$out = $this->render_expecting_checked( $stored, $checked );
 
 		if ( $checked ) {
 			$this->assertStringContainsString( "checked='checked'", $out );
