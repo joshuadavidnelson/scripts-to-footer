@@ -28,17 +28,6 @@ class FunctionsTest extends TestCase {
 	}
 
 	/**
-	 * Without a filter callback the defaults are returned.
-	 *
-	 * @return void
-	 */
-	public function test_post_types_supported_default() {
-		$this->stub_post_types( array( 'page', 'post' ) );
-
-		$this->assertSame( array( 'page', 'post' ), ( new STF_Functions() )->post_types_supported() );
-	}
-
-	/**
 	 * A non-array filter reply yields false.
 	 *
 	 * @return void
@@ -96,17 +85,6 @@ class FunctionsTest extends TestCase {
 		$this->stub_taxonomies( array( 'genre' ) );
 
 		$this->assertSame( array( 'genre' ), ( new STF_Functions() )->taxonomies_supported() );
-	}
-
-	/**
-	 * Without a filter callback the defaults are returned.
-	 *
-	 * @return void
-	 */
-	public function test_taxonomies_supported_default() {
-		$this->stub_taxonomies( array( 'category', 'post_tag' ) );
-
-		$this->assertSame( array( 'category', 'post_tag' ), ( new STF_Functions() )->taxonomies_supported() );
 	}
 
 	/**

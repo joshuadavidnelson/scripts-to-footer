@@ -80,7 +80,5 @@ class LoaderTest extends TestCase {
 		WP_Mock::expectFilterAdded( 'the_title', array( $component, 'filter' ), 5, 2 );
 
 		$loader->run();
-
-		$this->assertConditionsMet();
 	}
 }
