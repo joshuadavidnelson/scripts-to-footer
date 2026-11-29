@@ -621,7 +621,8 @@ class ScriptsToFooterIntegrationTest extends WP_UnitTestCase {
 	}
 
 	/**
-	 * The deprecated scripts_to_footer_exclude_page filter keeps the script in the head.
+	 * A truthy return from the deprecated scripts_to_footer_exclude_page filter keeps the
+	 * script in the head, and WordPress raises its deprecation notice for the hook.
 	 *
 	 * @dataProvider deprecated_exclude_provider
 	 *
@@ -629,6 +630,7 @@ class ScriptsToFooterIntegrationTest extends WP_UnitTestCase {
 	 * @return void
 	 */
 	public function test_deprecated_exclude_page_filter_keeps_script_in_head( $return_value ) {
+		$this->setExpectedDeprecated( 'scripts_to_footer_exclude_page' );
 		$post_id = self::factory()->post->create();
 		$args    = array();
 		add_filter(
@@ -648,29 +650,81 @@ class ScriptsToFooterIntegrationTest extends WP_UnitTestCase {
 	}
 
 	/**
-	 * Return values of the deprecated filter that exclude a page.
+	 * Return values of the deprecated filter that exclude a page: any truthy value.
 	 *
 	 * @return array<string, array{0: mixed}>
 	 */
 	public function deprecated_exclude_provider() {
 		return array(
-			'true' => array( true ),
-			'on'   => array( 'on' ),
+			'true'       => array( true ),
+			'on'         => array( 'on' ),
+			'int one'    => array( 1 ),
+			'string yes' => array( 'yes' ),
 		);
 	}
 
 	/**
-	 * Other return values of the deprecated filter do not exclude a page.
+	 * A falsy return from the deprecated filter does not exclude a page.
 	 *
 	 * @return void
 	 */
-	public function test_deprecated_exclude_page_filter_other_values_do_not_exclude() {
+	public function test_deprecated_exclude_page_filter_falsy_value_does_not_exclude() {
+		$this->setExpectedDeprecated( 'scripts_to_footer_exclude_page' );
 		add_filter( 'scripts_to_footer_exclude_page', '__return_false' );
 		$post_id = self::factory()->post->create();
 		$this->go_to( get_permalink( $post_id ) );
 		$this->enqueue_test_script();
 
 		$this->assertMovedToFooter( self::SCRIPT_SRC, $this->render_page() );
+	}
+
+	/**
+	 * The deprecation notice names the version and the stf_{$post_type} replacement.
+	 *
+	 * @return void
+	 */
+	public function test_deprecated_exclude_page_filter_notice_names_version_and_replacement() {
+		$this->setExpectedDeprecated( 'scripts_to_footer_exclude_page' );
+		$notices = array();
+		add_action(
+			'deprecated_hook_run',
+			static function ( $hook, $replacement, $version ) use ( &$notices ) {
+				$notices[] = array( $hook, $replacement, $version );
+			},
+			10,
+			3
+		);
+		add_filter( 'scripts_to_footer_exclude_page', '__return_true' );
+		$post_id = self::factory()->post->create();
+		$this->go_to( get_permalink( $post_id ) );
+		$this->enqueue_test_script();
+
+		$this->render_page();
+
+		$this->assertContains( array( 'scripts_to_footer_exclude_page', 'stf_{$post_type}', '0.6.0' ), $notices );
+	}
+
+	/**
+	 * When the post meta already excludes the post, the deprecated filter never runs.
+	 *
+	 * @return void
+	 */
+	public function test_deprecated_exclude_page_filter_skipped_when_meta_excludes() {
+		$calls = 0;
+		add_filter(
+			'scripts_to_footer_exclude_page',
+			static function ( $value ) use ( &$calls ) {
+				++$calls;
+				return $value;
+			}
+		);
+		$post_id = self::factory()->post->create();
+		update_post_meta( $post_id, 'stf_exclude', '1' );
+		$this->go_to( get_permalink( $post_id ) );
+		$this->enqueue_test_script();
+
+		$this->assertKeptInHead( self::SCRIPT_SRC, $this->render_page() );
+		$this->assertSame( 0, $calls );
 	}
 
 	/**
@@ -717,6 +771,35 @@ class ScriptsToFooterIntegrationTest extends WP_UnitTestCase {
 		remove_filter( 'scripts_to_footer_post_types', array( $this, 'support_book_post_type' ) );
 		$this->go_to_scenario( 'stf_book_archive' );
 		$this->assertTrue( is_post_type_archive( 'stf_book' ) );
+		$this->enqueue_test_script();
+
+		$this->assertKeptInHead( self::SCRIPT_SRC, $this->render_page() );
+	}
+
+	/**
+	 * An empty post type archive is still recognised by its queried post type, so its
+	 * scripts move to the footer.
+	 *
+	 * @return void
+	 */
+	public function test_empty_post_type_archive_moves_scripts() {
+		$this->go_to( get_post_type_archive_link( 'stf_book' ) );
+		$this->assertTrue( is_post_type_archive( 'stf_book' ) );
+		$this->assertFalse( have_posts() );
+		$this->enqueue_test_script();
+
+		$this->assertMovedToFooter( self::SCRIPT_SRC, $this->render_page() );
+	}
+
+	/**
+	 * An empty post type archive honours its own exclude option.
+	 *
+	 * @return void
+	 */
+	public function test_empty_post_type_archive_honours_its_exclude_option() {
+		update_option( 'scripts-to-footer', array( 'stf_exclude_stf_book_archive' => '1' ) );
+		$this->go_to( get_post_type_archive_link( 'stf_book' ) );
+		$this->assertFalse( have_posts() );
 		$this->enqueue_test_script();
 
 		$this->assertKeptInHead( self::SCRIPT_SRC, $this->render_page() );

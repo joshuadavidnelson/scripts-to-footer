@@ -127,6 +127,22 @@ class PublicTest extends TestCase {
 		$this->stub_filter_strict( 'scripts_to_footer_taxonomies', array( 'category', 'post_tag' ), $reply );
 	}
 
+	/**
+	 * Stubs the deprecated scripts_to_footer_exclude_page filter, run through
+	 * apply_filters_deprecated() with exactly the documented arguments.
+	 *
+	 * @param int   $id    The queried object id the filter receives.
+	 * @param mixed $reply What the filter returns.
+	 * @return void
+	 */
+	private function stub_deprecated_exclude( $id, $reply ) {
+		$this->expect_function_strict(
+			'apply_filters_deprecated',
+			array( 'scripts_to_footer_exclude_page', array( null, $id ), '0.6.0', 'stf_{$post_type}' ),
+			$reply
+		);
+	}
+
 	// -------------------------------------------------------------------------
 	// Constructor.
 	// -------------------------------------------------------------------------
@@ -502,7 +518,7 @@ class PublicTest extends TestCase {
 				'return' => '',
 			)
 		);
-		$this->stub_filter_strict( 'scripts_to_footer_exclude_page', null, null, array( 42 ) );
+		$this->stub_deprecated_exclude( 42, null );
 		$this->stub_filter_strict( 'stf_post', true, 'filtered', array( 42 ) );
 
 		// Characterizes current behavior: the stf_{post_type} reply is returned unmodified, not cast.
@@ -526,7 +542,7 @@ class PublicTest extends TestCase {
 				'return' => '',
 			)
 		);
-		$this->stub_filter_strict( 'scripts_to_footer_exclude_page', null, null, array( 7 ) );
+		$this->stub_deprecated_exclude( 7, null );
 		$this->stub_filter_strict( 'stf_page', true, false, array( 7 ) );
 
 		$this->assertFalse( $this->make_public()->stf_includes() );
@@ -549,7 +565,7 @@ class PublicTest extends TestCase {
 				'return' => '',
 			)
 		);
-		$this->stub_filter_strict( 'scripts_to_footer_exclude_page', null, null, array( 9 ) );
+		$this->stub_deprecated_exclude( 9, null );
 		$this->stub_filter_strict( 'stf_product', true, true, array( 9 ) );
 
 		$this->assertTrue( $this->make_public()->stf_includes() );
@@ -654,7 +670,9 @@ class PublicTest extends TestCase {
 			)
 		);
 
-		// Strict mode fails if the deprecated or stf_post filters are reached.
+		// Meta already excludes, so the deprecated filter and stf_post never run.
+		WP_Mock::userFunction( 'apply_filters_deprecated', array( 'times' => 0 ) );
+
 		$this->assertFalse( $this->make_public()->stf_includes() );
 	}
 
@@ -691,7 +709,7 @@ class PublicTest extends TestCase {
 				'return' => $meta,
 			)
 		);
-		$this->stub_filter_strict( 'scripts_to_footer_exclude_page', null, null, array( 42 ) );
+		$this->stub_deprecated_exclude( 42, null );
 		$this->stub_filter_strict( 'stf_post', true, true, array( 42 ) );
 
 		$this->assertTrue( $this->make_public()->stf_includes() );
@@ -704,21 +722,22 @@ class PublicTest extends TestCase {
 	 */
 	public function provide_deprecated_exclude_replies() {
 		return array(
-			'true excludes'        => array( true, false ),
-			'on excludes'          => array( 'on', false ),
-			'null continues'       => array( null, true ),
-			'false continues'      => array( false, true ),
-			// Characterizes current behavior: only strict true / 'on' exclude; 1 and 'yes' do not.
-			'int one continues'    => array( 1, true ),
-			'string yes continues' => array( 'yes', true ),
+			'true excludes'          => array( true, false ),
+			'on excludes'            => array( 'on', false ),
+			'int one excludes'       => array( 1, false ),
+			'string yes excludes'    => array( 'yes', false ),
+			'null continues'         => array( null, true ),
+			'false continues'        => array( false, true ),
+			'int zero continues'     => array( 0, true ),
+			'empty string continues' => array( '', true ),
 		);
 	}
 
 	/**
-	 * The deprecated scripts_to_footer_exclude_page filter excludes only on true or 'on'.
+	 * Any truthy reply from the deprecated scripts_to_footer_exclude_page filter excludes.
 	 *
-	 * Log_me() writes only when WP_DEBUG and STF_DEBUG are defined, which they are not in
-	 * the unit suite, so no log output is produced (the suite fails on unexpected output).
+	 * The filter runs through apply_filters_deprecated(), which raises WordPress's own
+	 * deprecation notice; the integration suite asserts that notice.
 	 *
 	 * @covers STF_Public::stf_includes
 	 * @dataProvider provide_deprecated_exclude_replies
@@ -738,50 +757,12 @@ class PublicTest extends TestCase {
 			)
 		);
 		// Receives exactly null and the object id.
-		$this->stub_filter_strict( 'scripts_to_footer_exclude_page', null, $reply, array( 42 ) );
+		$this->stub_deprecated_exclude( 42, $reply );
 		if ( $included ) {
 			$this->stub_filter_strict( 'stf_post', true, true, array( 42 ) );
 		}
 
 		$this->assertSame( $included, $this->make_public()->stf_includes() );
-	}
-
-	/**
-	 * The deprecated exclude filter logs its deprecation notice through log_me().
-	 *
-	 * Separate process because WP_DEBUG and STF_DEBUG are constants; error_log is captured
-	 * so the exact logged message can be asserted.
-	 *
-	 * @covers STF_Public::stf_includes
-	 * @covers STF_Functions::log_me
-	 * @runInSeparateProcess
-	 * @preserveGlobalState disabled
-	 *
-	 * @return void
-	 */
-	public function test_stf_includes_deprecated_exclude_filter_logs_deprecation() {
-		define( 'WP_DEBUG', true );
-		define( 'STF_DEBUG', true );
-		$this->capture_error_log();
-
-		$this->arrange_singular( 'is_singular', 42, 'post' );
-		$this->stub_post_types( array( 'page', 'post' ) );
-		WP_Mock::userFunction(
-			'get_post_meta',
-			array(
-				'args'   => array( 42, 'stf_exclude', true ),
-				'return' => '',
-			)
-		);
-		$this->stub_filter_strict( 'scripts_to_footer_exclude_page', null, true, array( 42 ) );
-
-		$result = $this->make_public()->stf_includes();
-
-		$this->assertFalse( $result );
-		$this->assertSame(
-			array( 'Scripts-to-Footer Plugin Error: The \'scripts_to_footer_exclude_page\' is depreciated, please use \'stf_{$post_type}\' returning false to exclude the page.' ),
-			$this->logged_errors
-		);
 	}
 
 	/**
@@ -801,7 +782,7 @@ class PublicTest extends TestCase {
 				'return' => '',
 			)
 		);
-		$this->stub_filter_strict( 'scripts_to_footer_exclude_page', null, null, array( 42 ) );
+		$this->stub_deprecated_exclude( 42, null );
 		$this->stub_filter_strict( 'stf_post', true, 'singular-wins', array( 42 ) );
 
 		$this->assertSame( 'singular-wins', $this->make_public()->stf_includes() );
@@ -844,7 +825,9 @@ class PublicTest extends TestCase {
 		}
 
 		if ( 'is_post_type_archive' === $context['tag'] ) {
-			WP_Mock::userFunction( 'get_post_type', array( 'return' => $context['post_type'] ) );
+			// The archive's post type comes from the queried object, not the first post.
+			$queried = array_key_exists( 'queried', $context ) ? $context['queried'] : ( $context['post_type'] ? (object) array( 'name' => $context['post_type'] ) : null );
+			WP_Mock::userFunction( 'get_queried_object', array( 'return' => $queried ) );
 			$this->stub_post_types( $context['post_types'] );
 		}
 	}
@@ -1038,6 +1021,13 @@ class PublicTest extends TestCase {
 				array(
 					'tag'        => 'is_post_type_archive',
 					'post_type'  => false,
+					'post_types' => array( 'page', 'post' ),
+				),
+			),
+			'post type archive: no name'    => array(
+				array(
+					'tag'        => 'is_post_type_archive',
+					'queried'    => (object) array( 'label' => 'Products' ),
 					'post_types' => array( 'page', 'post' ),
 				),
 			),
