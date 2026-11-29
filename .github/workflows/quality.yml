@@ -55,7 +55,7 @@ jobs:
         with:
           php-version: "8.4"
           coverage: none
-          tools: composer
+          tools: composer, cs2pr
 
       - name: "Get Composer cache directory"
         id: composer-cache
@@ -72,48 +72,21 @@ jobs:
       - name: "Install Composer packages"
         run: composer install --no-interaction --no-progress --prefer-dist
 
-      # Each tool runs even when an earlier one failed, so the report shows
-      # every result; the last step fails the job if any of them did.
+      # Each tool runs even when an earlier one failed, so every result shows
+      # up as an inline annotation; a failing tool still fails the job.
+      # shell: bash turns on pipefail, so the tool's own exit status counts.
       - name: "PHP_CodeSniffer"
-        id: phpcs
-        continue-on-error: true
-        run: composer phpcs
+        shell: bash
+        run: ./vendor/bin/phpcs -q --report=checkstyle | cs2pr
 
       - name: "PHPStan"
-        id: phpstan
-        continue-on-error: true
-        run: composer phpstan
+        if: ${{ !cancelled() }}
+        shell: bash
+        run: ./vendor/bin/phpstan analyse --memory-limit=2048M --no-progress --error-format=checkstyle | cs2pr
 
       - name: "PHPMD"
-        id: phpmd
-        continue-on-error: true
-        run: composer phpmd
-
-      - name: "Install Node"
-        uses: actions/setup-node@v7
-        with:
-          node-version: "24"
-
-      - name: "Write the report section"
-        if: always()
-        env:
-          PHPCS: ${{ steps.phpcs.outcome }}
-          PHPSTAN: ${{ steps.phpstan.outcome }}
-          PHPMD: ${{ steps.phpmd.outcome }}
-        run: node .github/scripts/quality-report.ts write
-
-      - name: "Upload the report section"
-        if: always()
-        uses: actions/upload-artifact@v7
-        with:
-          name: report-quality
-          path: reports/quality.json
-          if-no-files-found: ignore
-          retention-days: 14
-
-      - name: "Fail if any check failed"
-        if: steps.phpcs.outcome == 'failure' || steps.phpstan.outcome == 'failure' || steps.phpmd.outcome == 'failure'
-        run: node .github/scripts/quality-report.ts check
+        if: ${{ !cancelled() }}
+        run: composer phpmd:ci
 
   metrics:
     name: "Code metrics"

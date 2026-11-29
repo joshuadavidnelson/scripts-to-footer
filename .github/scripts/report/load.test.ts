@@ -9,28 +9,26 @@ const THRESHOLDS = { coverage: { php: { lines: 90 } }, metrics: { max: { error: 
 
 describe( 'findReport', () => {
 	test( 'prefers the artifact subdirectory, then falls back to the reports directory', () => {
-		const both = memoryReader( { 'r/report-quality/quality.json': '1', 'r/quality.json': '2' } );
-		assert.equal( findReport( both, 'r', 'report-quality', 'quality.json' ), 'r/report-quality/quality.json' );
-		const flat = memoryReader( { 'r/quality.json': '2' } );
-		assert.equal( findReport( flat, 'r', 'report-quality', 'quality.json' ), 'r/quality.json' );
+		const both = memoryReader( { 'r/report-metrics/m.json': '1', 'r/m.json': '2' } );
+		assert.equal( findReport( both, 'r', 'report-metrics', 'm.json' ), 'r/report-metrics/m.json' );
+		const flat = memoryReader( { 'r/m.json': '2' } );
+		assert.equal( findReport( flat, 'r', 'report-metrics', 'm.json' ), 'r/m.json' );
 	} );
 
 	test( 'returns undefined when the file is absent', () => {
-		assert.equal( findReport( memoryReader( {} ), 'r', 'report-quality', 'quality.json' ), undefined );
+		assert.equal( findReport( memoryReader( {} ), 'r', 'report-metrics', 'm.json' ), undefined );
 	} );
 } );
 
 describe( 'loadReports', () => {
 	test( 'loads every section present', () => {
 		const reader = memoryReader( {
-			'r/report-quality/quality.json': '{"phpcs":{"outcome":"success"}}',
 			'r/report-metrics/metrics-summary.json': '{"OOP":{"classes":4}}',
 			'r/report-metrics/base-summary.json': '{"OOP":{"classes":3}}',
 			'r/report-coverage/php-clover.xml': CLOVER,
 			'r/report-coverage/php-base-clover.xml': CLOVER,
 		} );
 		const loaded = loadReports( reader, 'r', THRESHOLDS );
-		assert.deepEqual( loaded.quality, { phpcs: { outcome: 'success' } } );
 		assert.deepEqual( loaded.metrics, { head: { OOP: { classes: 4 } }, base: { OOP: { classes: 3 } }, max: { error: 2 } } );
 		assert.equal( loaded.coverage?.head.php.lines?.pct, 95 );
 		assert.equal( loaded.coverage?.base.php.lines?.pct, 95 );
@@ -39,7 +37,7 @@ describe( 'loadReports', () => {
 
 	test( 'leaves absent sections null and uses an empty base when only the head exists', () => {
 		const none = loadReports( memoryReader( {} ), 'r', THRESHOLDS );
-		assert.deepEqual( none, { quality: null, metrics: null, coverage: null } );
+		assert.deepEqual( none, { metrics: null, coverage: null } );
 
 		const headOnly = loadReports(
 			memoryReader( { 'r/report-metrics/metrics-summary.json': '{}', 'r/report-coverage/php-clover.xml': CLOVER } ),
