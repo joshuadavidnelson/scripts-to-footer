@@ -1,6 +1,8 @@
 /**
  * The deprecated `scripts_to_footer_exclude_page` filter still excludes a
- * singular post, and logs a deprecation notice when it does.
+ * singular post for any truthy value, through core's
+ * apply_filters_deprecated(), so core logs its deprecated-hook notice
+ * whenever a callback is hooked and the filter runs.
  */
 import { test, expect } from '../../config/test';
 
@@ -9,23 +11,30 @@ import { test, expect } from '../../config/test';
  */
 import { expectLeftInHead, expectMovedToFooter } from '../../config/scripts';
 import { fetchPlacement } from '../../config/front';
-import { ensureBaseline, resetSite } from '../../config/seed';
+import { ensureBaseline, resetBaselineMeta, resetSite } from '../../config/seed';
 import type { Baseline } from '../../config/seed';
 import { setFilterOverrides } from '../../config/filter-overrides';
-import { debugLogSize, readDebugLogSince } from '../../config/debug-log';
+import { setExcludeMeta } from '../../config/plugin-state';
+import { debugLogSize, pluginDiagnostics, readDebugLogSince } from '../../config/debug-log';
 
 /**
- * The deprecation notice this filter logs. Update this one pattern if the
- * notice's wording or source changes (e.g. to core's deprecated-hook notice).
+ * Core's deprecated-hook notice for this filter, as WordPress 6.2 through
+ * current write it to debug.log (WP_DEBUG and WP_DEBUG_LOG on). Update this
+ * one pattern if the wording changes.
+ *
+ * It is raised from wp-includes/functions.php, not from the plugin's files,
+ * so the per-test debug-log check (config/test.ts) does not count it and no
+ * `allowedPluginDiagnostics` entry is needed; the first test asserts that.
  */
-const DEPRECATION = /Scripts-to-Footer Plugin Error: The 'scripts_to_footer_exclude_page' is depreciated/;
+const DEPRECATION =
+	/PHP Deprecated: {1,2}Hook scripts_to_footer_exclude_page is (?:<strong>)?deprecated(?:<\/strong>)? since version 0\.6\.0! Use stf_\{\$post_type\} instead\./;
+
+/** Filter values that exclude the post, and ones that don't. */
+const TRUTHY = [ true, 'on', 1, 'yes' ] as const;
+const FALSY = [ false, null, 0, '' ] as const;
 
 test.describe( 'scripts_to_footer_exclude_page (deprecated)', () => {
 	let baseline: Baseline;
-
-	// The deprecation is the behaviour under test, so the per-test debug-log
-	// check (config/test.ts) accepts it; any other plugin diagnostic still fails.
-	test.use( { allowedPluginDiagnostics: [ DEPRECATION ] } );
 
 	test.beforeAll( async ( { requestUtils } ) => {
 		await resetSite( requestUtils );
@@ -33,6 +42,7 @@ test.describe( 'scripts_to_footer_exclude_page (deprecated)', () => {
 	} );
 
 	test.afterEach( async ( { requestUtils } ) => {
+		await resetBaselineMeta( requestUtils, baseline );
 		await resetSite( requestUtils );
 	} );
 
@@ -40,31 +50,54 @@ test.describe( 'scripts_to_footer_exclude_page (deprecated)', () => {
 		await resetSite( requestUtils );
 	} );
 
-	for ( const value of [ true, 'on' ] ) {
-		test( `${ JSON.stringify( value ) } excludes a post and logs the deprecation`, async ( { requestUtils, baseURL } ) => {
-			// Positive control: the post moves without the filter.
-			expectMovedToFooter( await fetchPlacement( baseURL, baseline.postLink ) );
-
-			await setFilterOverrides( requestUtils, { scripts_to_footer_exclude_page: value } );
-
-			const offset = await debugLogSize( requestUtils );
-			expectLeftInHead( await fetchPlacement( baseURL, baseline.postLink ) );
-			expect( await readDebugLogSince( requestUtils, offset ) ).toMatch( DEPRECATION );
-		} );
+	/**
+	 * Fetch the baseline post and return the debug log written meanwhile.
+	 *
+	 * @param requestUtils Admin request utils.
+	 * @param baseURL      Site base URL.
+	 * @param expectExcluded Whether the post should keep its scripts in the head.
+	 */
+	async function fetchPostAndLog( requestUtils: Parameters< typeof setFilterOverrides >[ 0 ], baseURL: string | undefined, expectExcluded: boolean ): Promise< string > {
+		const offset = await debugLogSize( requestUtils );
+		const placement = await fetchPlacement( baseURL, baseline.postLink );
+		if ( expectExcluded ) {
+			expectLeftInHead( placement );
+		} else {
+			expectMovedToFooter( placement );
+		}
+		return readDebugLogSince( requestUtils, offset );
 	}
 
-	for ( const value of [ false, null ] ) {
-		test( `${ JSON.stringify( value ) } does not exclude and does not log`, async ( { requestUtils, baseURL } ) => {
-			// Positive control for the log assertion: true does log.
-			await setFilterOverrides( requestUtils, { scripts_to_footer_exclude_page: true } );
-			const controlOffset = await debugLogSize( requestUtils );
-			expectLeftInHead( await fetchPlacement( baseURL, baseline.pageLink ) );
-			expect( await readDebugLogSince( requestUtils, controlOffset ) ).toMatch( DEPRECATION );
+	test( 'without a callback the post moves and core logs nothing', async ( { requestUtils, baseURL } ) => {
+		expect( await fetchPostAndLog( requestUtils, baseURL, false ) ).not.toMatch( DEPRECATION );
+	} );
 
+	for ( const value of TRUTHY ) {
+		test( `${ JSON.stringify( value ) } excludes the post and core logs the deprecation`, async ( { requestUtils, baseURL } ) => {
 			await setFilterOverrides( requestUtils, { scripts_to_footer_exclude_page: { set: value } } );
-			const offset = await debugLogSize( requestUtils );
-			expectMovedToFooter( await fetchPlacement( baseURL, baseline.pageLink ) );
-			expect( await readDebugLogSince( requestUtils, offset ) ).not.toMatch( DEPRECATION );
+
+			const log = await fetchPostAndLog( requestUtils, baseURL, true );
+			expect( log ).toMatch( DEPRECATION );
+			// Core names its own file, so the per-test check leaves it alone.
+			expect( pluginDiagnostics( log ) ).toEqual( [] );
 		} );
 	}
+
+	for ( const value of FALSY ) {
+		test( `${ JSON.stringify( value ) } does not exclude, but core still logs the deprecation`, async ( { requestUtils, baseURL } ) => {
+			await setFilterOverrides( requestUtils, { scripts_to_footer_exclude_page: { set: value } } );
+
+			expect( await fetchPostAndLog( requestUtils, baseURL, false ) ).toMatch( DEPRECATION );
+		} );
+	}
+
+	test( 'is not consulted when the post\'s stf_exclude meta already excludes it', async ( { requestUtils, baseURL } ) => {
+		await setFilterOverrides( requestUtils, { scripts_to_footer_exclude_page: { set: false } } );
+		// Control, same test: with the meta unset the hooked filter runs and logs.
+		expect( await fetchPostAndLog( requestUtils, baseURL, false ) ).toMatch( DEPRECATION );
+
+		await setExcludeMeta( requestUtils, baseline.postId, 1 );
+
+		expect( await fetchPostAndLog( requestUtils, baseURL, true ) ).not.toMatch( DEPRECATION );
+	} );
 } );

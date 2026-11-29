@@ -38,6 +38,11 @@ export const TAX = 'stf_test_tax';
 export const TAX_REST_BASE = 'stf-test-terms';
 
 /**
+ * A fixture post type that never has posts, so its archive is always empty.
+ */
+export const EMPTY_CPT = 'stf_test_empty';
+
+/**
  * Fixed date of the baseline post, so its date archive URL is stable.
  */
 export const BASELINE_POST_DATE = '2024-03-15T10:00:00';
@@ -68,6 +73,7 @@ export interface Baseline {
 		category: string;
 		tag: string;
 		cptArchive: string;
+		emptyCptArchive: string;
 		taxArchive: string;
 	};
 }
@@ -170,6 +176,7 @@ export async function ensureBaseline( requestUtils: RequestUtils ): Promise< Bas
 			category: `/?cat=${ category.id }`,
 			tag: `/?tag=${ tag.slug }`,
 			cptArchive: `/?post_type=${ CPT }`,
+			emptyCptArchive: `/?post_type=${ EMPTY_CPT }`,
 			taxArchive: `/?${ TAX }=${ term.slug }`,
 		},
 	};

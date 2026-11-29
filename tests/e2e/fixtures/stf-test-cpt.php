@@ -1,9 +1,10 @@
 <?php
 /**
- * E2E mu-plugin fixture: a public custom post type with an archive, and a
- * custom taxonomy attached to it.
+ * E2E mu-plugin fixture: a public custom post type with an archive, a
+ * custom taxonomy attached to it, and a second public post type that never
+ * has posts (an always-empty archive).
  *
- * Neither is in the plugin's default supported lists (`page`/`post` and
+ * None is in the plugin's default supported lists (`page`/`post` and
  * `category`/`post_tag`), so the plugin must leave their views untouched
  * until a spec opts them in through `scripts_to_footer_post_types` /
  * `scripts_to_footer_taxonomies` (see stf-test-filters.php).
@@ -39,6 +40,19 @@ function stf_test_cpt_register() {
 			'rest_base'    => 'stf-test-items',
 			'supports'     => array( 'title', 'editor', 'author', 'custom-fields' ),
 			'rewrite'      => array( 'slug' => 'stf-test-items' ),
+		)
+	);
+
+	// Never given any posts: its archive is always empty, which is how the
+	// suite checks that an empty post type archive still honours its setting.
+	register_post_type(
+		'stf_test_empty',
+		array(
+			'label'        => 'STF Test Empty',
+			'public'       => true,
+			'has_archive'  => true,
+			'show_in_rest' => false,
+			'rewrite'      => array( 'slug' => 'stf-test-empty' ),
 		)
 	);
 

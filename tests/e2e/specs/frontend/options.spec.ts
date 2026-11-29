@@ -18,7 +18,7 @@ import {
 	FOOTER_HANDLE,
 } from '../../config/scripts';
 import { fetchPlacement } from '../../config/front';
-import { ensureBaseline, resetSite, CPT, TAX } from '../../config/seed';
+import { ensureBaseline, resetSite, CPT, EMPTY_CPT, TAX } from '../../config/seed';
 import type { Baseline } from '../../config/seed';
 import { setPluginOptions } from '../../config/plugin-state';
 import { setFilterOverrides } from '../../config/filter-overrides';
@@ -91,7 +91,7 @@ test.describe( 'Exclusion options', () => {
 	test.describe( 'custom post type and taxonomy archives', () => {
 		test.beforeEach( async ( { requestUtils } ) => {
 			await setFilterOverrides( requestUtils, {
-				scripts_to_footer_post_types: { append: [ CPT ] },
+				scripts_to_footer_post_types: { append: [ CPT, EMPTY_CPT ] },
 				scripts_to_footer_taxonomies: { append: [ TAX ] },
 			} );
 		} );
@@ -107,6 +107,18 @@ test.describe( 'Exclusion options', () => {
 			expectMovedToFooter( await fetchPlacement( baseURL, baseline.urls.taxArchive ) );
 			expectMovedToFooter( await fetchPlacement( baseURL, baseline.itemLink ) );
 			expectMovedToFooter( await fetchPlacement( baseURL, baseline.postLink ) );
+		} );
+
+		test( `stf_exclude_${ EMPTY_CPT }_archive applies to the archive even with no posts`, async ( { requestUtils, baseURL } ) => {
+			// The plugin reads the post type from the queried object, not the
+			// first post in the loop, so an empty archive is still recognised.
+			// Positive control: opted in, the empty archive moves.
+			expectMovedToFooter( await fetchPlacement( baseURL, baseline.urls.emptyCptArchive ) );
+
+			await setPluginOptions( requestUtils, { [ `stf_exclude_${ EMPTY_CPT }_archive` ]: 1 } );
+
+			expectLeftInHead( await fetchPlacement( baseURL, baseline.urls.emptyCptArchive ) );
+			expectMovedToFooter( await fetchPlacement( baseURL, baseline.urls.cptArchive ) );
 		} );
 
 		test( `stf_exclude_${ TAX }_archive leaves only the taxonomy archive in the head`, async ( { requestUtils, baseURL } ) => {
