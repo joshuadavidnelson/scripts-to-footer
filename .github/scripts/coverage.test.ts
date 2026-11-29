@@ -1,20 +1,12 @@
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 
-import { checkFloors, parseClover, toMetric } from './coverage.ts';
-import { PROJECT, clover } from './lib/fixtures.ts';
-import type { ProjectCoverage } from './lib/types.ts';
+import { checkFloors, parseClover } from './coverage.ts';
+import type { ProjectCoverage } from './coverage.ts';
 
-describe( 'toMetric', () => {
-	test( 'returns null when the total is zero or missing', () => {
-		assert.equal( toMetric( 0, 0 ), null );
-		assert.equal( toMetric( undefined, undefined ), null );
-	} );
-
-	test( 'computes a percentage rounded to two places', () => {
-		assert.deepEqual( toMetric( 2, 3 ), { covered: 2, total: 3, pct: 66.67 } );
-	} );
-} );
+const clover = ( project: string, extra = '' ): string =>
+	`<?xml version="1.0"?><coverage><project timestamp="1">${ extra }<metrics ${ project }/></project></coverage>`;
+const PROJECT = 'files="3" methods="10" coveredmethods="9" statements="100" coveredstatements="95" conditionals="0" coveredconditionals="0"';
 
 describe( 'parseClover', () => {
 	test( 'parses project-level lines and methods, and leaves unmeasured branches null', () => {

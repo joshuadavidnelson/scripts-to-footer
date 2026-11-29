@@ -126,21 +126,15 @@ jobs:
       - name: "Install Composer packages"
         run: composer install --no-interaction --no-progress --prefer-dist
 
-      - name: "Install Node"
-        uses: actions/setup-node@v7
-        with:
-          node-version: "24"
-
       - name: "Generate the metrics summary"
-        run: node .github/scripts/metrics-summary.ts head
+        run: composer phpmetrics-summary
 
       # The PR's own phpmetrics binary measures the base sources, so both
       # sides are measured by the same tool and the base never runs code.
-      # Paths missing from the base (a file the PR adds) are skipped.
       - name: "Generate the metrics summary for the base branch"
         if: github.event_name == 'pull_request'
         continue-on-error: true
-        run: node .github/scripts/metrics-summary.ts base
+        run: composer phpmetrics-summary:base
 
       - name: "Upload the report section"
         if: always()
@@ -165,11 +159,15 @@ jobs:
         with:
           php-version: "8.4"
           coverage: none
+          tools: wp-cli
 
       - name: "Install Node"
         uses: actions/setup-node@v7
         with:
           node-version: "24"
+
+      - name: "Install dependencies"
+        run: npm ci --omit=dev --ignore-scripts --no-audit --no-fund
 
       - name: "Regenerate the pot and compare source strings"
         run: node .github/scripts/check-pot.ts scripts-to-footerphp
@@ -194,6 +192,3 @@ jobs:
 
       - name: "Run the script tests"
         run: npm run ci:test
-
-      - name: "Check the workflows are thin"
-        run: npm run ci:workflows

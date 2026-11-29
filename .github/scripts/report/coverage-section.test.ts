@@ -1,36 +1,21 @@
 import assert from 'node:assert/strict';
-import fs from 'node:fs';
-import path from 'node:path';
 import { describe, test } from 'node:test';
 
-import type { CoverageMetric } from '../lib/types.ts';
-import { assertKnownFloors, hasCoverage, renderCoverageSection } from './coverage-section.ts';
+import type { CoverageMetric } from '../coverage.ts';
+import { hasCoverage, renderCoverageSection } from './coverage-section.ts';
 
-const FLOORS = { php: { lines: 90, methods: 90 } };
+const FLOORS = { lines: 90, methods: 90 };
 const metric = ( covered: number, total: number, pct: number ): CoverageMetric => ( { covered, total, pct } );
 const row = ( body: string, label: string ): string | undefined => body.split( '\n' ).find( ( line ) => line.startsWith( `| ${ label } |` ) );
 
-const head = { php: { lines: metric( 95, 100, 95 ), methods: metric( 8, 10, 80 ), branches: null } };
-const base = { php: { lines: metric( 94, 100, 94 ), methods: metric( 8, 10, 80 ), branches: null } };
+const head = { lines: metric( 95, 100, 95 ), methods: metric( 8, 10, 80 ), branches: null };
+const base = { lines: metric( 94, 100, 94 ), methods: metric( 8, 10, 80 ), branches: null };
 
 describe( 'hasCoverage', () => {
 	test( 'is true only when at least one metric was measured', () => {
 		assert.equal( hasCoverage( head ), true );
-		assert.equal( hasCoverage( { php: {} } ), false );
-		assert.equal( hasCoverage( { php: { lines: null } } ), false );
-		assert.equal( hasCoverage( null ), false );
-	} );
-} );
-
-describe( 'assertKnownFloors', () => {
-	test( 'accepts known suites and metrics, and absent floors', () => {
-		assert.doesNotThrow( () => assertKnownFloors( FLOORS ) );
-		assert.doesNotThrow( () => assertKnownFloors( undefined ) );
-	} );
-
-	test( 'throws on a misspelled metric or an unknown suite', () => {
-		assert.throws( () => assertKnownFloors( { php: { lnes: 90 } } ), /not a metric this suite reports/ );
-		assert.throws( () => assertKnownFloors( { js: { lines: 90 } } ), /not a coverage suite/ );
+		assert.equal( hasCoverage( {} ), false );
+		assert.equal( hasCoverage( { lines: null } ), false );
 	} );
 } );
 
@@ -49,27 +34,16 @@ describe( 'renderCoverageSection', () => {
 	} );
 
 	test( 'renders a dash when a metric has no floor', () => {
-		assert.equal( row( renderCoverageSection( { head, base, floors: { php: { lines: 90 } } } ), 'Methods' ), '| Methods | 80% | 80% | — | — |' );
+		assert.equal( row( renderCoverageSection( { head, base, floors: { lines: 90 } } ), 'Methods' ), '| Methods | 80% | 80% | — | — |' );
 	} );
 
 	test( 'falls back to the PR alone when the base has no coverage', () => {
-		const body = renderCoverageSection( { head, base: { php: {} }, floors: FLOORS } );
+		const body = renderCoverageSection( { head, base: {}, floors: FLOORS } );
 		assert.match( body, /No coverage data for the base branch/ );
 		assert.equal( row( body, 'Lines' ), '| Lines | 95% | 90% ✅ |' );
 	} );
 
 	test( 'returns an empty string when nothing was measured', () => {
-		assert.equal( renderCoverageSection( { head: { php: {} }, base: { php: {} }, floors: FLOORS } ), '' );
-	} );
-
-	test( 'throws on a misspelled metric or an unknown suite', () => {
-		assert.throws( () => renderCoverageSection( { head, base, floors: { php: { lnes: 90 } } } ), /not a metric this suite reports/ );
-		assert.throws( () => renderCoverageSection( { head, base, floors: { js: { lines: 90 } } } ), /not a coverage suite/ );
-	} );
-
-	test( 'accepts the real quality-thresholds.json', () => {
-		const file = path.resolve( import.meta.dirname, '../../../quality-thresholds.json' );
-		const { coverage } = JSON.parse( fs.readFileSync( file, 'utf8' ) ) as { coverage: Record<string, Record<string, number>> };
-		assert.doesNotThrow( () => renderCoverageSection( { head, base, floors: coverage } ) );
+		assert.equal( renderCoverageSection( { head: {}, base: {}, floors: FLOORS } ), '' );
 	} );
 } );

@@ -9,9 +9,7 @@ import type { MetricsInput } from './metrics-section.ts';
 
 /** Input for renderPrReport. A null section is left out. */
 export interface PrReportInput {
-	/** Metrics section input. */
 	readonly metrics: MetricsInput | null;
-	/** Coverage section input. */
 	readonly coverage: CoverageInput | null;
 	/** Full SHA of the PR head. */
 	readonly headSha: string;
@@ -32,32 +30,16 @@ export interface PrReportInput {
  * @return Markdown body.
  */
 export function renderPrReport( { metrics, coverage, headSha, baseSha, runUrl, qualityResult, testsResult }: PrReportInput ): string {
-	const shortHead = headSha.slice( 0, 7 );
-	const shortBase = baseSha.slice( 0, 7 );
-
-	const sections: string[] = [];
-	if ( metrics ) {
-		sections.push( renderMetricsSection( metrics ), '' );
-	}
-	if ( coverage ) {
-		const section = renderCoverageSection( coverage );
-		if ( section ) {
-			sections.push( section, '' );
-		}
-	}
-
-	const notes: string[] = [];
-	if ( testsResult === 'skipped' && qualityResult === 'failure' ) {
-		notes.push( '> ⏭️ Tests skipped because Quality failed.', '' );
-	}
+	const sections = [ metrics && renderMetricsSection( metrics ), coverage && renderCoverageSection( coverage ) ].filter( Boolean );
+	const skipped = testsResult === 'skipped' && qualityResult === 'failure' ? [ '> ⏭️ Tests skipped because Quality failed.', '' ] : [];
 
 	return [
 		'## 📊 PR Report',
 		'',
-		`\`${ shortBase }\` (base) → \`${ shortHead }\` (PR)`,
+		`\`${ baseSha.slice( 0, 7 ) }\` (base) → \`${ headSha.slice( 0, 7 ) }\` (PR)`,
 		'',
-		...notes,
-		...sections,
+		...skipped,
+		...sections.flatMap( ( section ) => [ section, '' ] ),
 		`<sub>Report data is attached to [the CI run](${ runUrl }) as \`report-*\` artifacts.</sub>`,
 	].join( '\n' );
 }

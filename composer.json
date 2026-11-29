@@ -69,6 +69,9 @@
     "phpmetrics": [
       "php -d error_reporting='E_ALL & ~E_DEPRECATED' ./vendor/bin/phpmetrics --report-html=reports/metrics --report-json=reports/metrics.json scripts-to-footer.php,uninstall.php,includes/"
     ],
+    "phpmetrics-summary:base": [
+      "php -d error_reporting='E_ALL & ~E_DEPRECATED' ./vendor/bin/phpmetrics --composer=false --report-summary-json=reports/base-summary.json .base/scripts-to-footer.php,.base/uninstall.php,.base/includes"
+    ],
     "phpmetrics-summary": [
       "@php -r \"is_dir('reports') || mkdir('reports', 0777, true);\"",
       "php -d error_reporting='E_ALL & ~E_DEPRECATED' ./vendor/bin/phpmetrics --composer=false --report-summary-json=reports/metrics-summary.json scripts-to-footer.php,uninstall.php,includes/"

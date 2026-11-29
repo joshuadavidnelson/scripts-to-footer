@@ -5,8 +5,10 @@
  * in quality-thresholds.json (`metrics.max`) never fail a build.
  */
 
-import type { MetricsSummary } from '../lib/types.ts';
 import { format, shownChange } from './format.ts';
+
+/** A PHPMetrics summary: groups of named values. */
+export type MetricsSummary = Record<string, Record<string, unknown> | undefined>;
 
 /** Input for renderMetricsSection. */
 export interface MetricsInput {

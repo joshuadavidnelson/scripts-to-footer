@@ -2,8 +2,6 @@
  * Cell formatting shared by the PR report sections.
  */
 
-import type { CoverageMetric } from '../lib/types.ts';
-
 /**
  * Formats a number for the table: integers bare, everything else to 2dp.
  *
@@ -39,6 +37,6 @@ export function shownChange( before: number, after: number ): number {
  * @param metric The coverage metric, or null/undefined if unmeasured.
  * @return The rendered cell.
  */
-export function pct( metric: Pick<CoverageMetric, 'pct'> | null | undefined ): string {
+export function pct( metric: { readonly pct: number } | null | undefined ): string {
 	return metric === null || metric === undefined ? 'n/a' : `${ format( metric.pct ) }%`;
 }

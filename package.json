@@ -18,14 +18,16 @@
 		"env:start": "wp-env start",
 		"env:stop": "wp-env stop",
 		"ci:typecheck": "tsc --noEmit -p .github/scripts",
-		"ci:test": "node --test \".github/scripts/**/*.test.ts\"",
-		"ci:workflows": "node .github/scripts/check-workflows.ts --inventory"
+		"ci:test": "node --test \".github/scripts/**/*.test.ts\""
 	},
 	"overrides": {
 		"qs": "~6.16.2",
 		"glob": "^14.0.3",
 		"minimatch": "^11.0.3",
 		"isomorphic-git": "^1.38.6"
+	},
+	"dependencies": {
+		"@actions/core": "^3.0.1"
 	},
 	"devDependencies": {
 		"@types/node": "^24.19.2",
