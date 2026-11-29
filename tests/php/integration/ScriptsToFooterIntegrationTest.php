@@ -246,7 +246,7 @@ class ScriptsToFooterIntegrationTest extends WP_UnitTestCase {
 	 *
 	 * @return array<string, array{0: string}>
 	 */
-	public function page_type_provider() {
+	public static function provide_page_types() {
 		return array(
 			'home'              => array( 'home' ),
 			'search'            => array( 'search' ),
@@ -265,7 +265,7 @@ class ScriptsToFooterIntegrationTest extends WP_UnitTestCase {
 	 *
 	 * @return array<string, array{0: string}>
 	 */
-	public function supported_post_type_provider() {
+	public static function provide_supported_post_types() {
 		return array(
 			'post'        => array( 'post' ),
 			'page'        => array( 'page' ),
@@ -276,7 +276,7 @@ class ScriptsToFooterIntegrationTest extends WP_UnitTestCase {
 	/**
 	 * A head script on a singular post of a supported type prints only in the footer.
 	 *
-	 * @dataProvider supported_post_type_provider
+	 * @dataProvider provide_supported_post_types
 	 *
 	 * @param string $post_type The post type.
 	 * @return void
@@ -294,7 +294,7 @@ class ScriptsToFooterIntegrationTest extends WP_UnitTestCase {
 	 *
 	 * @return array<string, array{0: mixed, 1: string}>
 	 */
-	public function exclude_meta_provider() {
+	public static function provide_exclude_meta() {
 		return array(
 			'boolean style 1' => array( '1', 'assertKeptInHead' ),
 			'legacy on'       => array( 'on', 'assertKeptInHead' ),
@@ -305,7 +305,7 @@ class ScriptsToFooterIntegrationTest extends WP_UnitTestCase {
 	/**
 	 * The per-post exclude meta keeps the script in the head, and an empty one does not.
 	 *
-	 * @dataProvider exclude_meta_provider
+	 * @dataProvider provide_exclude_meta
 	 *
 	 * @param mixed  $meta_value The stored meta value.
 	 * @param string $assertion  Where the script is expected to print.
@@ -337,7 +337,7 @@ class ScriptsToFooterIntegrationTest extends WP_UnitTestCase {
 	/**
 	 * Each page type moves the script to the footer by default.
 	 *
-	 * @dataProvider page_type_provider
+	 * @dataProvider provide_page_types
 	 *
 	 * @param string $scenario The page type scenario.
 	 * @return void
@@ -352,7 +352,7 @@ class ScriptsToFooterIntegrationTest extends WP_UnitTestCase {
 	/**
 	 * Each page type keeps the script in the head when its setting is checked.
 	 *
-	 * @dataProvider page_type_provider
+	 * @dataProvider provide_page_types
 	 *
 	 * @param string $scenario The page type scenario.
 	 * @return void
@@ -523,7 +523,7 @@ class ScriptsToFooterIntegrationTest extends WP_UnitTestCase {
 	 * A truthy return from the deprecated scripts_to_footer_exclude_page filter keeps the
 	 * script in the head, and WordPress raises its deprecation notice for the hook.
 	 *
-	 * @dataProvider deprecated_exclude_provider
+	 * @dataProvider provide_deprecated_exclude_replies
 	 *
 	 * @param mixed $return_value The filter return value.
 	 * @return void
@@ -553,7 +553,7 @@ class ScriptsToFooterIntegrationTest extends WP_UnitTestCase {
 	 *
 	 * @return array<string, array{0: mixed}>
 	 */
-	public function deprecated_exclude_provider() {
+	public static function provide_deprecated_exclude_replies() {
 		return array(
 			'true' => array( true ),
 			'on'   => array( 'on' ),
@@ -603,7 +603,7 @@ class ScriptsToFooterIntegrationTest extends WP_UnitTestCase {
 	 *
 	 * @return array<string, array{0: string, 1: string}>
 	 */
-	public function taxonomy_provider() {
+	public static function provide_taxonomies() {
 		return array(
 			'custom genre' => array( 'stf_genre_archive', 'stf_genre' ),
 			'category'     => array( 'category_archive', 'category' ),
@@ -614,7 +614,7 @@ class ScriptsToFooterIntegrationTest extends WP_UnitTestCase {
 	/**
 	 * A taxonomy archive is left alone when its taxonomy is unsupported.
 	 *
-	 * @dataProvider taxonomy_provider
+	 * @dataProvider provide_taxonomies
 	 *
 	 * @param string $scenario The page type scenario.
 	 * @param string $taxonomy The taxonomy to remove from the supported list.

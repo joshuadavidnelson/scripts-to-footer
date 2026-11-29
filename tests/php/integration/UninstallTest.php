@@ -70,7 +70,7 @@ class UninstallTest extends WP_UnitTestCase {
 	/**
 	 * Logged-out and unprivileged users cannot uninstall, and nothing is deleted.
 	 *
-	 * @dataProvider unprivileged_provider
+	 * @dataProvider provide_unprivileged_users
 	 *
 	 * @param string|null $role The role to log in as, or null for logged out.
 	 * @return void
@@ -101,7 +101,7 @@ class UninstallTest extends WP_UnitTestCase {
 	 *
 	 * @return array<string, array{0: string|null}>
 	 */
-	public function unprivileged_provider() {
+	public static function provide_unprivileged_users() {
 		return array(
 			'logged out' => array( null ),
 			'editor'     => array( 'editor' ),

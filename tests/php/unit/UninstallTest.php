@@ -102,7 +102,7 @@ class UninstallTest extends TestCase {
 	 *
 	 * @return array
 	 */
-	public function provide_stopped_users() {
+	public static function provide_stopped_users() {
 		return array(
 			'not logged in'      => array( false, null, 'HTML(You must be logged in to run this script.|scripts-to-footerphp)' ),
 			'missing capability' => array( true, false, 'HTML(You do not have permission to run this script.|scripts-to-footerphp)' ),

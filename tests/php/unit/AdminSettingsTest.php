@@ -312,7 +312,7 @@ class AdminSettingsTest extends TestCase {
 	 *
 	 * @return array
 	 */
-	public function provide_checkbox_fields() {
+	public static function provide_checkbox_fields() {
 		return array(
 			'home'           => array( 'stf_home', 'stf_exclude_home' ),
 			'search'         => array( 'stf_search', 'stf_exclude_search' ),

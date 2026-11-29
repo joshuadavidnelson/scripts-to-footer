@@ -194,7 +194,7 @@ class AdminTest extends TestCase {
 	 *
 	 * @return array
 	 */
-	public function provide_other_plugin_rows() {
+	public static function provide_other_plugin_rows() {
 		return array(
 			'explicit, another plugin'      => array( 'scripts-to-footerphp/scripts-to-footer.php', 'akismet/akismet.php', 0 ),
 			'explicit, the other directory' => array( 'scripts-to-footerphp/scripts-to-footer.php', 'scripts-to-footer/scripts-to-footer.php', 0 ),
@@ -265,7 +265,7 @@ class AdminTest extends TestCase {
 	 *
 	 * @return array
 	 */
-	public function supported_types() {
+	public static function provide_supported_types() {
 		return array(
 			'page'   => array( 'page' ),
 			'post'   => array( 'post' ),
@@ -277,7 +277,7 @@ class AdminTest extends TestCase {
 	 * The metabox registers for each supported type.
 	 *
 	 * @covers STF_Admin::metabox_register
-	 * @dataProvider supported_types
+	 * @dataProvider provide_supported_types
 	 *
 	 * @param string $type Post type.
 	 * @return void
@@ -382,7 +382,7 @@ class AdminTest extends TestCase {
 	 *
 	 * @return array
 	 */
-	public function provide_stored_values() {
+	public static function provide_stored_values() {
 		return array(
 			'string one'  => array( '1', true ),
 			'legacy on'   => array( 'on', true ),
@@ -540,7 +540,7 @@ class AdminTest extends TestCase {
 	 *
 	 * @return array
 	 */
-	public function exclude_values() {
+	public static function provide_exclude_values() {
 		return array(
 			'on'    => array( 'on', 1 ),
 			'empty' => array( '', 0 ),
@@ -551,7 +551,7 @@ class AdminTest extends TestCase {
 	 * A submitted value is cast to an int and saved.
 	 *
 	 * @covers STF_Admin::metabox_save
-	 * @dataProvider exclude_values
+	 * @dataProvider provide_exclude_values
 	 *
 	 * @param string $submitted Submitted value.
 	 * @param int    $expected  Saved value.

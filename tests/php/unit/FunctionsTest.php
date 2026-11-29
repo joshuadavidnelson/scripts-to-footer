@@ -43,7 +43,7 @@ class FunctionsTest extends TestCase {
 	 *
 	 * @return array
 	 */
-	public function provide_post_type_cases() {
+	public static function provide_post_type_cases() {
 		return array(
 			'listed'                 => array( array( 'page', 'book' ), 'book', true ),
 			'unlisted'               => array( array( 'page', 'book' ), 'post', false ),
@@ -103,7 +103,7 @@ class FunctionsTest extends TestCase {
 	 *
 	 * @return array
 	 */
-	public function provide_tax_cases() {
+	public static function provide_tax_cases() {
 		return array(
 			'listed'           => array( array( 'category', 'genre' ), 'genre', true ),
 			'unlisted'         => array( array( 'category', 'genre' ), 'post_tag', false ),

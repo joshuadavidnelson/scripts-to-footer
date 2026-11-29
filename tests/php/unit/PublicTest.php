@@ -147,7 +147,7 @@ class PublicTest extends TestCase {
 	 *
 	 * @return array
 	 */
-	public function provide_include_replies() {
+	public static function provide_include_replies() {
 		return array(
 			'true'          => array( true, true ),
 			'false'         => array( false, false ),
@@ -251,7 +251,7 @@ class PublicTest extends TestCase {
 	 *
 	 * @return array
 	 */
-	public function provide_jquery_header_options() {
+	public static function provide_jquery_header_options() {
 		return array(
 			'int one'          => array( array( 'stf_jquery_header' => 1 ), array( 'jquery' ) ),
 			'string one'       => array( array( 'stf_jquery_header' => '1' ), array( 'jquery' ) ),
@@ -309,7 +309,7 @@ class PublicTest extends TestCase {
 	 *
 	 * @return array
 	 */
-	public function provide_unprintable_header_scripts() {
+	public static function provide_unprintable_header_scripts() {
 		return array(
 			'unset (null)'     => array( null ),
 			'empty array'      => array( array() ),
@@ -443,7 +443,7 @@ class PublicTest extends TestCase {
 	 *
 	 * @return array
 	 */
-	public function provide_unsupported_post_type_replies() {
+	public static function provide_unsupported_post_type_replies() {
 		return array(
 			'type not listed'      => array( array( 'page', 'post' ), 'product' ),
 			'filter returns false' => array( false, 'post' ),
@@ -505,7 +505,7 @@ class PublicTest extends TestCase {
 	 *
 	 * @return array
 	 */
-	public function provide_excluding_meta_values() {
+	public static function provide_excluding_meta_values() {
 		return array(
 			'string one' => array( '1' ),
 			'int one'    => array( 1 ),
@@ -542,7 +542,7 @@ class PublicTest extends TestCase {
 	 *
 	 * @return array
 	 */
-	public function provide_non_excluding_meta_values() {
+	public static function provide_non_excluding_meta_values() {
 		return array(
 			'empty string' => array( '' ),
 			'string zero'  => array( '0' ),
@@ -575,7 +575,7 @@ class PublicTest extends TestCase {
 	 *
 	 * @return array
 	 */
-	public function provide_deprecated_exclude_replies() {
+	public static function provide_deprecated_exclude_replies() {
 		return array(
 			'true excludes'          => array( true, false ),
 			'on excludes'            => array( 'on', false ),
@@ -681,7 +681,7 @@ class PublicTest extends TestCase {
 	 *
 	 * @return array
 	 */
-	public function provide_supported_contexts() {
+	public static function provide_supported_contexts() {
 		$taxes = array( 'category', 'post_tag' );
 
 		$cases = array(
@@ -800,7 +800,7 @@ class PublicTest extends TestCase {
 	 *
 	 * @return array
 	 */
-	public function provide_unsupported_contexts() {
+	public static function provide_unsupported_contexts() {
 		return array(
 			'category unsupported'          => array(
 				array(

@@ -87,7 +87,7 @@ class ScriptsToFooterTest extends TestCase {
 	 * @covers Scripts_To_Footer::__construct
 	 * @covers Scripts_To_Footer::define_admin_hooks
 	 *
-	 * @dataProvider plugin_basenames
+	 * @dataProvider provide_plugin_basenames
 	 *
 	 * @param string $basename What plugin_basename() reports.
 	 * @return void
@@ -108,7 +108,7 @@ class ScriptsToFooterTest extends TestCase {
 	 *
 	 * @return array
 	 */
-	public static function plugin_basenames() {
+	public static function provide_plugin_basenames() {
 		return array(
 			'manual install' => array( 'scripts-to-footer/scripts-to-footer.php' ),
 			'wordpress.org'  => array( 'scripts-to-footerphp/scripts-to-footer.php' ),

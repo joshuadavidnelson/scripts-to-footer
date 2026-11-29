@@ -157,7 +157,7 @@ class AdminIntegrationTest extends WP_UnitTestCase {
 	/**
 	 * An invalid or missing nonce cannot change the flag.
 	 *
-	 * @dataProvider bad_nonce_provider
+	 * @dataProvider provide_bad_nonces
 	 *
 	 * @param array $post The POST data.
 	 * @return void
@@ -177,7 +177,7 @@ class AdminIntegrationTest extends WP_UnitTestCase {
 	 *
 	 * @return array<string, array{0: array}>
 	 */
-	public function bad_nonce_provider() {
+	public static function provide_bad_nonces() {
 		return array(
 			'invalid nonce' => array(
 				array(
