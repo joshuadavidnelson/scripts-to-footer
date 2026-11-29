@@ -211,7 +211,7 @@ class TestCase extends \Yoast\PHPUnitPolyfills\TestCases\TestCase {
 	 * @param mixed $current The value to compare against.
 	 * @return string
 	 */
-	protected static function core_checked( $checked, $current = true ) {
+	protected static function core_checked( $checked, $current ) {
 		return (string) $checked === (string) $current ? " checked='checked'" : '';
 	}
 

@@ -74,46 +74,46 @@ class PublicTest extends TestCase {
 	 * Arranges a singular request that reaches the post type support check.
 	 *
 	 * @param string $tag       Which of is_singular / is_page is true.
-	 * @param int    $id        The queried object id.
+	 * @param int    $post_id        The queried object id.
 	 * @param mixed  $post_type The post type get_post_type() returns.
 	 * @return void
 	 */
-	private function arrange_singular( $tag, $id, $post_type ) {
+	private function arrange_singular( $tag, $post_id, $post_type ) {
 		$this->stub_conditionals( $tag );
 		$this->stub_absint();
-		WP_Mock::userFunction( 'get_queried_object_id', array( 'return' => $id ) );
+		WP_Mock::userFunction( 'get_queried_object_id', array( 'return' => $post_id ) );
 		WP_Mock::userFunction(
 			'get_post_type',
 			array(
-				'args'   => array( $id ),
+				'args'   => array( $post_id ),
 				'return' => $post_type,
 			)
 		);
 	}
 
 	/**
-	 * Expects the stf_exclude post meta of $id to be read once, replying $value.
+	 * Expects the stf_exclude post meta of $post_id to be read once, replying $value.
 	 *
-	 * @param int   $id    The queried object id.
+	 * @param int   $post_id    The queried object id.
 	 * @param mixed $value The stored meta value.
 	 * @return void
 	 */
-	private function expect_post_meta( $id, $value = '' ) {
-		$this->expect_function_strict( 'get_post_meta', array( $id, 'stf_exclude', true ), $value );
+	private function expect_post_meta( $post_id, $value = '' ) {
+		$this->expect_function_strict( 'get_post_meta', array( $post_id, 'stf_exclude', true ), $value );
 	}
 
 	/**
 	 * Stubs the deprecated scripts_to_footer_exclude_page filter, run through
 	 * apply_filters_deprecated() with exactly the documented arguments.
 	 *
-	 * @param int   $id    The queried object id the filter receives.
+	 * @param int   $post_id    The queried object id the filter receives.
 	 * @param mixed $reply What the filter returns.
 	 * @return void
 	 */
-	private function stub_deprecated_exclude( $id, $reply ) {
+	private function stub_deprecated_exclude( $post_id, $reply ) {
 		$this->expect_function_strict(
 			'apply_filters_deprecated',
-			array( 'scripts_to_footer_exclude_page', array( null, $id ), '0.6.0', 'stf_{$post_type}' ),
+			array( 'scripts_to_footer_exclude_page', array( null, $post_id ), '0.6.0', 'stf_{$post_type}' ),
 			$reply
 		);
 	}
@@ -402,18 +402,18 @@ class PublicTest extends TestCase {
 	 * @dataProvider provide_supported_singular_requests
 	 *
 	 * @param string $tag       Which singular tag is true.
-	 * @param int    $id        The queried object id.
+	 * @param int    $post_id        The queried object id.
 	 * @param string $post_type The queried post type.
 	 * @param array  $supported The supported post types the filter returns.
 	 * @param mixed  $reply     The stf_{post_type} filter reply.
 	 * @return void
 	 */
-	public function test_stf_includes_singular_supported_post_type_passes_through_filter( $tag, $id, $post_type, array $supported, $reply ) {
-		$this->arrange_singular( $tag, $id, $post_type );
+	public function test_stf_includes_singular_supported_post_type_passes_through_filter( $tag, $post_id, $post_type, array $supported, $reply ) {
+		$this->arrange_singular( $tag, $post_id, $post_type );
 		$this->stub_post_types( $supported );
-		$this->expect_post_meta( $id );
-		$this->stub_deprecated_exclude( $id, null );
-		$this->stub_filter_strict( "stf_{$post_type}", true, $reply, array( $id ) );
+		$this->expect_post_meta( $post_id );
+		$this->stub_deprecated_exclude( $post_id, null );
+		$this->stub_filter_strict( "stf_{$post_type}", true, $reply, array( $post_id ) );
 
 		$this->assertSame( $reply, $this->make_public()->stf_includes() );
 	}
@@ -619,7 +619,7 @@ class PublicTest extends TestCase {
 	 * @return void
 	 */
 	private function arrange_context( array $context ) {
-		$this->stub_conditionals( array_merge( array( $context['tag'] ), isset( $context['also'] ) ? $context['also'] : array() ) );
+		$this->stub_conditionals( array_merge( array( $context['tag'] ), $context['also'] ?? array() ) );
 
 		if ( isset( $context['taxonomies'] ) ) {
 			$this->stub_taxonomies( $context['taxonomies'] );
@@ -646,8 +646,7 @@ class PublicTest extends TestCase {
 
 		if ( 'is_post_type_archive' === $context['tag'] ) {
 			// The archive's post type comes from the queried object, not the first post.
-			$queried = array_key_exists( 'queried', $context ) ? $context['queried'] : ( $context['post_type'] ? (object) array( 'name' => $context['post_type'] ) : null );
-			WP_Mock::userFunction( 'get_queried_object', array( 'return' => $queried ) );
+			WP_Mock::userFunction( 'get_queried_object', array( 'return' => $context['queried'] ) );
 			$this->stub_post_types( $context['post_types'] );
 		}
 	}
@@ -699,7 +698,7 @@ class PublicTest extends TestCase {
 			'post type archive' => array(
 				array(
 					'tag'        => 'is_post_type_archive',
-					'post_type'  => 'product',
+					'queried'    => (object) array( 'name' => 'product' ),
 					'post_types' => array( 'page', 'post', 'product' ),
 				),
 				'product_archive',
@@ -829,14 +828,14 @@ class PublicTest extends TestCase {
 			'post type archive unsupported' => array(
 				array(
 					'tag'        => 'is_post_type_archive',
-					'post_type'  => 'product',
+					'queried'    => (object) array( 'name' => 'product' ),
 					'post_types' => array( 'page', 'post' ),
 				),
 			),
 			'post type archive: no type'    => array(
 				array(
 					'tag'        => 'is_post_type_archive',
-					'post_type'  => false,
+					'queried'    => null,
 					'post_types' => array( 'page', 'post' ),
 				),
 			),
@@ -882,7 +881,7 @@ class PublicTest extends TestCase {
 		$this->arrange_context(
 			array(
 				'tag'        => 'is_post_type_archive',
-				'post_type'  => 'secret',
+				'queried'    => (object) array( 'name' => 'secret' ),
 				'post_types' => array( 'page', 'post' ),
 			)
 		);

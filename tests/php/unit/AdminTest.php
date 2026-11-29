@@ -60,31 +60,26 @@ class AdminTest extends TestCase {
 	/**
 	 * Arranges the guards after a valid nonce: AJAX, cron, then the edit capability.
 	 *
-	 * Each guard is asked once with its exact arguments and answers as given. A null means
-	 * a guard that is never reached, because an earlier one already bailed. For example,
-	 * arrange_save( false, true, null ) bails at cron, so the capability is never asked.
+	 * Each guard is asked once with its exact arguments. Every guard before $bail_at lets
+	 * the save through, the guard named by $bail_at stops it, and later guards are never
+	 * asked. 'nonce' means no guard is reached; the default reaches and passes them all.
 	 *
-	 * @param bool|null $ajax What wp_doing_ajax() returns.
-	 * @param bool|null $cron What wp_doing_cron() returns.
-	 * @param bool|null $can  What current_user_can( 'edit_post', 7 ) returns.
+	 * @param string $bail_at 'nonce', 'ajax', 'cron', 'capability', or '' to pass every guard.
 	 * @return void
 	 */
-	private function arrange_save( $ajax = false, $cron = false, $can = true ) {
-		$this->expect_guard( 'wp_doing_ajax', array(), $ajax );
-		$this->expect_guard( 'wp_doing_cron', array(), $cron );
-		$this->expect_guard( 'current_user_can', array( 'edit_post', 7 ), $can );
-	}
+	private function arrange_save( $bail_at = '' ) {
+		$guards  = array(
+			'ajax'       => array( 'wp_doing_ajax', array(), true ),
+			'cron'       => array( 'wp_doing_cron', array(), true ),
+			'capability' => array( 'current_user_can', array( 'edit_post', 7 ), false ),
+		);
+		$reached = 'nonce' !== $bail_at;
 
-	/**
-	 * Expects a save guard to be asked once, or never when $reply is null.
-	 *
-	 * @param string    $name The function name.
-	 * @param array     $args The exact arguments.
-	 * @param bool|null $reply The answer, or null when the guard must not be reached.
-	 * @return void
-	 */
-	private function expect_guard( $name, array $args, $reply ) {
-		$this->expect_function_strict( $name, $args, $reply, null === $reply ? 0 : 1 );
+		foreach ( $guards as $guard => list( $name, $args, $bails ) ) {
+			$stops = $guard === $bail_at;
+			$this->expect_function_strict( $name, $args, $stops ? $bails : ! $bails, (int) $reached );
+			$reached = $reached && ! $stops;
+		}
 	}
 
 	/**
@@ -407,11 +402,7 @@ class AdminTest extends TestCase {
 	public function test_metabox_render_checked_state( $stored, $checked ) {
 		$out = $this->render_expecting_checked( $stored, $checked );
 
-		if ( $checked ) {
-			$this->assertStringContainsString( "checked='checked'", $out );
-		} else {
-			$this->assertStringNotContainsString( 'checked=', $out );
-		}
+		$this->assertSame( $checked ? 1 : 0, substr_count( $out, "checked='checked'" ) );
 	}
 
 	/**
@@ -462,7 +453,7 @@ class AdminTest extends TestCase {
 		define( 'DOING_AUTOSAVE', true );
 		$this->posted_nonce();
 		$_POST['stf_exclude'] = 'on';
-		$this->arrange_save( null, null, null );
+		$this->arrange_save( 'nonce' );
 		$this->expect_no_writes();
 
 		$this->admin()->metabox_save( 7 );
@@ -498,7 +489,7 @@ class AdminTest extends TestCase {
 	public function test_metabox_save_ajax() {
 		$this->posted_nonce();
 		$_POST['stf_exclude'] = 'on';
-		$this->arrange_save( true, null, null );
+		$this->arrange_save( 'ajax' );
 		$this->expect_no_writes();
 
 		$this->admin()->metabox_save( 7 );
@@ -514,7 +505,7 @@ class AdminTest extends TestCase {
 	public function test_metabox_save_cron() {
 		$this->posted_nonce();
 		$_POST['stf_exclude'] = 'on';
-		$this->arrange_save( false, true, null );
+		$this->arrange_save( 'cron' );
 		$this->expect_no_writes();
 
 		$this->admin()->metabox_save( 7 );
@@ -530,7 +521,7 @@ class AdminTest extends TestCase {
 	public function test_metabox_save_without_edit_capability() {
 		$this->posted_nonce();
 		$_POST['stf_exclude'] = 'on';
-		$this->arrange_save( false, false, false );
+		$this->arrange_save( 'capability' );
 		$this->expect_no_writes();
 
 		$this->admin()->metabox_save( 7 );

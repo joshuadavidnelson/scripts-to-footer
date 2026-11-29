@@ -200,46 +200,48 @@ class ScriptsToFooterIntegrationTest extends WP_UnitTestCase {
 			)
 		);
 
-		switch ( $scenario ) {
-			case 'home':
-				$url = home_url( '/' );
-				break;
-			case 'search':
-				$url = home_url( '/?s=stf' );
-				break;
-			case '404':
-				$url = home_url( '/?p=99999999' );
-				break;
-			case 'author_archive':
-				$url = get_author_posts_url( $author_id );
-				break;
-			case 'category_archive':
+		$routes = array(
+			'home'              => function () {
+				return home_url( '/' );
+			},
+			'search'            => function () {
+				return home_url( '/?s=stf' );
+			},
+			'404'               => function () {
+				return home_url( '/?p=99999999' );
+			},
+			'author_archive'    => function () use ( $author_id ) {
+				return get_author_posts_url( $author_id );
+			},
+			'category_archive'  => function () use ( $post_id ) {
 				$term_id = self::factory()->category->create();
 				wp_set_post_categories( $post_id, array( $term_id ) );
-				$url = get_category_link( $term_id );
-				break;
-			case 'post_tag_archive':
+				return get_category_link( $term_id );
+			},
+			'post_tag_archive'  => function () use ( $post_id ) {
 				$term = self::factory()->tag->create_and_get();
 				wp_set_post_tags( $post_id, array( $term->slug ) );
-				$url = get_tag_link( $term->term_id );
-				break;
-			case 'archive':
-				$url = get_year_link( 2020 );
-				break;
-			case 'stf_book_archive':
+				return get_tag_link( $term->term_id );
+			},
+			'archive'           => function () {
+				return get_year_link( 2020 );
+			},
+			'stf_book_archive'  => function () {
 				self::factory()->post->create( array( 'post_type' => 'stf_book' ) );
-				$url = get_post_type_archive_link( 'stf_book' );
-				break;
-			case 'stf_genre_archive':
+				return get_post_type_archive_link( 'stf_book' );
+			},
+			'stf_genre_archive' => function () use ( $post_id ) {
 				$term = self::factory()->term->create_and_get( array( 'taxonomy' => 'stf_genre' ) );
 				wp_set_object_terms( $post_id, array( $term->term_id ), 'stf_genre' );
-				$url = get_term_link( $term );
-				break;
-			default:
-				$this->fail( 'Unknown scenario: ' . $scenario );
+				return get_term_link( $term );
+			},
+		);
+
+		if ( ! isset( $routes[ $scenario ] ) ) {
+			$this->fail( 'Unknown scenario: ' . $scenario );
 		}
 
-		$this->go_to( $url );
+		$this->go_to( $routes[ $scenario ]() );
 	}
 
 	/**
@@ -515,8 +517,8 @@ class ScriptsToFooterIntegrationTest extends WP_UnitTestCase {
 		$args    = array();
 		add_filter(
 			'stf_post',
-			static function ( $included, $id = null ) use ( &$args ) {
-				$args[] = array( $included, $id );
+			static function ( $included, $post_id = null ) use ( &$args ) {
+				$args[] = array( $included, $post_id );
 				return false;
 			},
 			10,
@@ -547,8 +549,8 @@ class ScriptsToFooterIntegrationTest extends WP_UnitTestCase {
 		$args    = array();
 		add_filter(
 			'scripts_to_footer_exclude_page',
-			static function ( $value, $id = null ) use ( $return_value, &$args ) {
-				$args[] = array( $value, $id );
+			static function ( $value, $post_id = null ) use ( $return_value, &$args ) {
+				$args[] = array( $value, $post_id );
 				return $return_value;
 			},
 			10,

@@ -13,18 +13,37 @@
 class ScriptsToFooterTest extends TestCase {
 
 	/**
-	 * Stubs what the constructor reaches.
+	 * Stubs what the constructor reaches on a front-end request.
 	 *
-	 * @param bool   $is_admin Whether is_admin() is true.
 	 * @param string $basename What plugin_basename() reports for the main file.
 	 * @return void
 	 */
-	private function stub_constructor( $is_admin = false, $basename = 'scripts-to-footer/scripts-to-footer.php' ) {
+	private function stub_constructor( $basename = 'scripts-to-footer/scripts-to-footer.php' ) {
+		$this->stub_construction( $basename );
+		WP_Mock::userFunction( 'is_admin', array( 'return' => false ) );
+	}
+
+	/**
+	 * Stubs what the constructor reaches on an admin request.
+	 *
+	 * @return void
+	 */
+	private function stub_admin_constructor() {
+		$this->stub_construction( 'scripts-to-footer/scripts-to-footer.php' );
+		WP_Mock::userFunction( 'is_admin', array( 'return' => true ) );
+	}
+
+	/**
+	 * Stubs the init action and the plugin paths the constructor resolves.
+	 *
+	 * @param string $basename What plugin_basename() reports for the main file.
+	 * @return void
+	 */
+	private function stub_construction( $basename ) {
 		WP_Mock::expectAction( 'stf_init' );
 		$this->expect_function_strict( 'plugin_basename', array( dirname( __DIR__, 3 ) . '/scripts-to-footer.php' ), $basename );
 		// Production passes its own directory (__DIR__ of includes/), not a file path.
 		$this->expect_function_strict( 'plugin_dir_path', array( dirname( __DIR__, 3 ) . '/includes' ), dirname( __DIR__, 3 ) . '/' );
-		WP_Mock::userFunction( 'is_admin', array( 'return' => $is_admin ) );
 	}
 
 	/**
@@ -68,8 +87,8 @@ class ScriptsToFooterTest extends TestCase {
 
 		$summarize = function ( array $hooks ) {
 			return array_map(
-				function ( $h ) {
-					return array( $h['hook'], get_class( $h['component'] ), $h['callback'], $h['priority'], $h['accepted_args'] );
+				function ( $hook ) {
+					return array( $hook['hook'], get_class( $hook['component'] ), $hook['callback'], $hook['priority'], $hook['accepted_args'] );
 				},
 				$hooks
 			);
@@ -116,7 +135,7 @@ class ScriptsToFooterTest extends TestCase {
 	 * @return void
 	 */
 	public function test_action_links_hook_uses_plugin_basename( $basename ) {
-		$this->stub_constructor( false, $basename );
+		$this->stub_constructor( $basename );
 
 		$plugin  = new Scripts_To_Footer();
 		$filters = $this->get_property( $plugin->get_loader(), 'filters' );
@@ -219,7 +238,7 @@ class ScriptsToFooterTest extends TestCase {
 	 * @return void
 	 */
 	public function test_upgrade_check_skipped_outside_admin() {
-		$this->stub_constructor( false );
+		$this->stub_constructor();
 		WP_Mock::userFunction( 'get_option', array( 'times' => 0 ) );
 		WP_Mock::userFunction( 'update_option', array( 'times' => 0 ) );
 
@@ -234,7 +253,7 @@ class ScriptsToFooterTest extends TestCase {
 	 * @return void
 	 */
 	public function test_upgrade_check_first_install_saves_version_only() {
-		$this->stub_constructor( true );
+		$this->stub_admin_constructor();
 		$this->expect_function_strict( 'get_option', array( 'stf_version', false ), false );
 		$this->expect_function_strict( 'update_option', array( 'stf_version', STF_VERSION, false ), true );
 
@@ -249,7 +268,7 @@ class ScriptsToFooterTest extends TestCase {
 	 * @return void
 	 */
 	public function test_upgrade_check_older_version_records_previous() {
-		$this->stub_constructor( true );
+		$this->stub_admin_constructor();
 		$this->expect_function_strict( 'get_option', array( 'stf_version', false ), '0.6.0' );
 		$updates = $this->record_calls( 'update_option' );
 
@@ -272,7 +291,7 @@ class ScriptsToFooterTest extends TestCase {
 	 * @return void
 	 */
 	public function test_upgrade_check_same_version_writes_nothing() {
-		$this->stub_constructor( true );
+		$this->stub_admin_constructor();
 		$this->expect_function_strict( 'get_option', array( 'stf_version', false ), STF_VERSION );
 		WP_Mock::userFunction( 'update_option', array( 'times' => 0 ) );
 
