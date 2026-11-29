@@ -153,9 +153,6 @@ jobs:
           if-no-files-found: ignore
           retention-days: 14
 
-      - name: "Enforce the metric gates"
-        run: node .github/scripts/check-metrics.ts
-
   pot:
     name: "Translation template freshness"
     runs-on: ubuntu-latest

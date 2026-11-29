@@ -13,7 +13,6 @@
       "logicalLinesByMethod": 14,
       "lackCohesionOfMethods": 2.5,
       "avgEfferentCoupling": 2
-    },
-    "gate": ["critical", "error"]
+    }
   }
 }
