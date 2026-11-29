@@ -14,7 +14,7 @@ const BASE_SHA = 'bbbbbbb2222222222222222222222222222222222';
 const RUN_URL = 'https://github.com/o/r/actions/runs/1';
 const CLOVER = '<coverage><project><metrics files="1" statements="100" coveredstatements="95" methods="10" coveredmethods="9"/></project></coverage>';
 const MAX = { critical: 0, error: 2, avgCyclomaticComplexityByClass: 14 };
-const THRESHOLDS = JSON.stringify( { coverage: { php: { lines: 90, methods: 90 } }, metrics: { max: MAX, gate: [ 'critical' ] } } );
+const THRESHOLDS = JSON.stringify( { coverage: { php: { lines: 90, methods: 90 } }, metrics: { max: MAX } } );
 
 describe( 'main', () => {
 	const env = { REPORTS_DIR: 'r', THRESHOLDS: 't.json', OUTPUT: 'out.md', HEAD_SHA, BASE_SHA, RUN_URL };

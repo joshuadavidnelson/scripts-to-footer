@@ -32,6 +32,5 @@ export interface Thresholds {
 	readonly coverage?: Record<string, Record<string, number> | undefined>;
 	readonly metrics?: {
 		readonly max?: Record<string, number>;
-		readonly gate?: readonly string[];
 	};
 }
