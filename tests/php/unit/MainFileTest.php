@@ -60,44 +60,21 @@ class MainFileTest extends TestCase {
 	}
 
 	/**
-	 * Loading the main file when its constants already exist keeps the existing values
-	 * instead of raising "Constant already defined" warnings.
+	 * Loading the main file registers the lifecycle hooks, and their callbacks flush rewrite rules.
 	 *
-	 * @coversNothing
-	 * @return void
-	 */
-	public function test_load_keeps_predefined_constants() {
-		$this->load_main_file();
-
-		$this->assertSame( 'scripts-to-footer', STF_PLUGIN_NAME );
-		$this->assertSame( '0.7.5', STF_VERSION );
-	}
-
-	/**
-	 * The activation callback runs STF_Activator::activate().
+	 * The main file's constants are defined by the bootstrap already, so a define() that is not
+	 * guarded would raise a "Constant already defined" warning, which fails the test.
 	 *
 	 * @covers ::stf_activate
-	 * @return void
-	 */
-	public function test_activation_callback_activates() {
-		$this->load_main_file();
-
-		WP_Mock::userFunction( 'flush_rewrite_rules', array( 'times' => 1 ) );
-
-		stf_activate();
-	}
-
-	/**
-	 * The deactivation callback runs STF_Deactivator::deactivate().
-	 *
 	 * @covers ::stf_deactivate
 	 * @return void
 	 */
-	public function test_deactivation_callback_deactivates() {
+	public function test_main_file_registers_lifecycle_hooks_and_callbacks_work() {
 		$this->load_main_file();
 
-		WP_Mock::userFunction( 'flush_rewrite_rules', array( 'times' => 1 ) );
+		$this->expect_function_strict( 'flush_rewrite_rules', array(), null, 2 );
 
+		stf_activate();
 		stf_deactivate();
 	}
 }
