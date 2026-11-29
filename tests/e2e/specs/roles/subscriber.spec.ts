@@ -2,7 +2,7 @@
  * Subscriber role: no settings page, no editor, and a forged save request
  * cannot create `stf_exclude` meta.
  */
-import { test, expect } from '@wordpress/e2e-test-utils-playwright';
+import { test, expect } from '../../config/test';
 
 /**
  * Internal dependencies

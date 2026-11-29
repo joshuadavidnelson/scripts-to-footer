@@ -3,7 +3,7 @@
  * environment, plugin, theme or fixtures are not in a trustworthy state the
  * run stops here with one clear failure.
  */
-import { test, expect } from '@wordpress/e2e-test-utils-playwright';
+import { test, expect } from '../config/test';
 
 /**
  * Internal dependencies

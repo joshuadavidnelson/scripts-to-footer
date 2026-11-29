@@ -5,7 +5,7 @@
  * must pass `--skip-delete`, or WP-CLI deletes the repository source. The
  * only call site is {@link uninstallKeepingFiles}, which hard-codes it.
  */
-import { test, expect } from '@wordpress/e2e-test-utils-playwright';
+import { test, expect } from '../../config/test';
 import type { RequestUtils } from '@wordpress/e2e-test-utils-playwright';
 
 /**

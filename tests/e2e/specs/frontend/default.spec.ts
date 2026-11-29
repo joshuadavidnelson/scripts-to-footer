@@ -2,7 +2,7 @@
  * With default options and no filters, the plugin moves every header script
  * to the footer on every supported view.
  */
-import { test } from '@wordpress/e2e-test-utils-playwright';
+import { test } from '../../config/test';
 
 /**
  * Internal dependencies

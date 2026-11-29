@@ -2,7 +2,7 @@
  * The `stf_exclude_scripts` filter keeps chosen handles (and their
  * dependencies) in the head while everything else moves.
  */
-import { test, expect } from '@wordpress/e2e-test-utils-playwright';
+import { test, expect } from '../../config/test';
 
 /**
  * Internal dependencies
@@ -22,7 +22,7 @@ import { ensureBaseline, resetSite } from '../../config/seed';
 import type { Baseline } from '../../config/seed';
 import { setPluginOptions } from '../../config/plugin-state';
 import { setFilterOverrides } from '../../config/filter-overrides';
-import { debugLogSize, readDebugLogSince } from '../../config/wp-cli';
+import { debugLogSize, pluginDiagnostics, readDebugLogSince } from '../../config/debug-log';
 
 test.describe( 'stf_exclude_scripts filter', () => {
 	let baseline: Baseline;
@@ -68,11 +68,11 @@ test.describe( 'stf_exclude_scripts filter', () => {
 		await setFilterOverrides( requestUtils, { stf_exclude_scripts: { append: [ 'stf-test-not-enqueued' ] } } );
 
 		// WP_DEBUG_DISPLAY is off, so warnings never reach the HTML; read the debug log.
-		const logOffset = await debugLogSize();
+		const logOffset = await debugLogSize( requestUtils );
 		const placement = await fetchPlacement( baseURL, baseline.postLink );
-		const newLog = await readDebugLogSince( logOffset );
+		const newLog = await readDebugLogSince( requestUtils, logOffset );
 		expectMovedToFooter( placement );
-		expect( newLog.split( '\n' ).filter( ( line ) => /PHP (Warning|Notice|Deprecated|Fatal error).*scripts-to-footer/.test( line ) ) ).toEqual( [] );
+		expect( pluginDiagnostics( newLog ) ).toEqual( [] );
 		expect( [ ...placement.headIds, ...placement.bodyIds ].some( ( id ) => id.startsWith( 'stf-test-not-enqueued' ) ) ).toBe( false );
 	} );
 
