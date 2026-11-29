@@ -5,97 +5,70 @@ import os from 'node:os';
 import path from 'node:path';
 import { describe, test } from 'node:test';
 
-import { captureOutput, memoryReader } from './lib/fakes.ts';
-import { main } from './render-pr-report.ts';
+import { loadReports } from './render-pr-report.ts';
 
 const SCRIPT = path.resolve( import.meta.dirname, 'render-pr-report.ts' );
-const HEAD_SHA = 'aaaaaaa1111111111111111111111111111111111';
-const BASE_SHA = 'bbbbbbb2222222222222222222222222222222222';
-const RUN_URL = 'https://github.com/o/r/actions/runs/1';
 const CLOVER = '<coverage><project><metrics files="1" statements="100" coveredstatements="95" methods="10" coveredmethods="9"/></project></coverage>';
-const MAX = { critical: 0, error: 2, avgCyclomaticComplexityByClass: 14 };
-const THRESHOLDS = JSON.stringify( { coverage: { php: { lines: 90, methods: 90 } }, metrics: { max: MAX } } );
+const THRESHOLDS = { coverage: { php: { lines: 90 } }, metrics: { max: { error: 2 } } };
 
-describe( 'main', () => {
-	const env = { REPORTS_DIR: 'r', THRESHOLDS: 't.json', OUTPUT: 'out.md', HEAD_SHA, BASE_SHA, RUN_URL };
+/** Writes files (relative path -> content) into a fresh directory. */
+const tree = ( files: Record<string, string> ): string => {
+	const dir = fs.mkdtempSync( path.join( os.tmpdir(), 'report-' ) );
+	for ( const [ name, content ] of Object.entries( files ) ) {
+		fs.mkdirSync( path.dirname( path.join( dir, name ) ), { recursive: true } );
+		fs.writeFileSync( path.join( dir, name ), content );
+	}
+	return dir;
+};
 
-	test( 'writes the report to OUTPUT', () => {
-		const written: Record<string, string> = {};
-		const code = main( {
-			env: { ...env, QUALITY_RESULT: 'failure', TESTS_RESULT: 'skipped' },
-			reader: memoryReader( { 't.json': THRESHOLDS } ),
-			write: ( file, body ) => void ( written[ file ] = body ),
-			output: captureOutput(),
+describe( 'loadReports', () => {
+	test( 'loads every section, preferring artifact subdirectories', () => {
+		const dir = tree( {
+			'report-metrics/metrics-summary.json': '{"OOP":{"classes":4}}',
+			'report-metrics/base-summary.json': '{"OOP":{"classes":3}}',
+			'report-coverage/php-clover.xml': CLOVER,
+			'report-coverage/php-base-clover.xml': CLOVER,
 		} );
-		assert.equal( code, 0 );
-		assert.match( written[ 'out.md' ] ?? '', /^## 📊 PR Report/ );
-		assert.match( written[ 'out.md' ] ?? '', /Tests skipped because Quality failed\./ );
+		const { metrics, coverage } = loadReports( dir, THRESHOLDS );
+		assert.deepEqual( metrics, { head: { OOP: { classes: 4 } }, base: { OOP: { classes: 3 } }, max: { error: 2 } } );
+		assert.equal( coverage?.head.lines?.pct, 95 );
+		assert.equal( coverage?.base.lines?.pct, 95 );
+		assert.deepEqual( coverage?.floors, { lines: 90 } );
 	} );
 
-	test( 'defaults OUTPUT to pr-report.md in the reports directory', () => {
-		const written: string[] = [];
-		const { OUTPUT: _unused, ...withoutOutput } = env;
-		main( { env: withoutOutput, reader: memoryReader( { 't.json': THRESHOLDS } ), write: ( file ) => void written.push( file ), output: captureOutput() } );
-		assert.deepEqual( written, [ path.join( 'r', 'pr-report.md' ) ] );
-	} );
-
-	test( 'fails loudly when the workflow forgets to pass a SHA or the run URL', () => {
-		for ( const name of [ 'HEAD_SHA', 'BASE_SHA', 'RUN_URL' ] ) {
-			const output = captureOutput();
-			const code = main( { env: { ...env, [ name ]: '' }, reader: memoryReader( {} ), write: () => assert.fail( 'must not write' ), output } );
-			assert.equal( code, 1 );
-			assert.deepEqual( output.stderr, [ `::error::${ name } is not set` ] );
-		}
+	test( 'leaves absent sections null and uses an empty base when only the head exists', () => {
+		assert.deepEqual( loadReports( tree( {} ), THRESHOLDS ), { metrics: null, coverage: null } );
+		const dir = tree( { 'metrics-summary.json': '{}', 'php-clover.xml': CLOVER } );
+		const { metrics, coverage } = loadReports( dir, {} );
+		assert.deepEqual( metrics, { head: {}, base: {}, max: {} } );
+		assert.deepEqual( coverage?.base, {} );
 	} );
 } );
 
-describe( 'the CLI', () => {
-	const setup = () => {
-		const dir = fs.mkdtempSync( path.join( os.tmpdir(), 'report-' ) );
-		const write = ( file: string, content: string | object ) => {
-			fs.mkdirSync( path.dirname( path.join( dir, file ) ), { recursive: true } );
-			fs.writeFileSync( path.join( dir, file ), typeof content === 'string' ? content : JSON.stringify( content ) );
-		};
+describe( 'render-pr-report.ts', () => {
+	const run = ( env: Record<string, string> ) => {
+		const dir = tree( { 'report-metrics/metrics-summary.json': '{"OOP":{"classes":4},"Violations":{"error":3}}' } );
 		const thresholds = path.join( dir, 't.json' );
-		fs.writeFileSync( thresholds, THRESHOLDS );
-		const run = ( extra: Record<string, string> = {} ) => {
-			const output = path.join( dir, 'out.md' );
-			const result = spawnSync( process.execPath, [ SCRIPT ], {
-				env: { ...process.env, REPORTS_DIR: path.join( dir, 'reports' ), THRESHOLDS: thresholds, OUTPUT: output, HEAD_SHA, BASE_SHA, RUN_URL, ...extra },
-				encoding: 'utf8',
-			} );
-			return { result, body: fs.existsSync( output ) ? fs.readFileSync( output, 'utf8' ) : null };
-		};
-		return { write, run };
+		fs.writeFileSync( thresholds, JSON.stringify( THRESHOLDS ) );
+		const output = path.join( dir, 'out.md' );
+		const result = spawnSync( process.execPath, [ SCRIPT ], {
+			env: { ...process.env, GITHUB_STEP_SUMMARY: '', REPORTS_DIR: dir, THRESHOLDS: thresholds, OUTPUT: output, ...env },
+			encoding: 'utf8',
+		} );
+		return { result, body: fs.existsSync( output ) ? fs.readFileSync( output, 'utf8' ) : null };
 	};
+	const shas = { HEAD_SHA: 'a'.repeat( 40 ), BASE_SHA: 'b'.repeat( 40 ), RUN_URL: 'https://example.test/run/1' };
 
-	test( 'renders every section from the report-* artifact directories', () => {
-		const { write, run } = setup();
-		write( 'reports/report-metrics/metrics-summary.json', { OOP: { classes: 4 }, Violations: { critical: 0, error: 1 } } );
-		write( 'reports/report-metrics/base-summary.json', { OOP: { classes: 4 }, Violations: { critical: 0, error: 1 } } );
-		write( 'reports/report-coverage/php-clover.xml', CLOVER );
-		const { result, body } = run( { QUALITY_RESULT: 'failure', TESTS_RESULT: 'skipped' } );
-		assert.equal( result.status, 0 );
-		assert.match( body ?? '', /\| Violations: error \| 1 \| 1 \| — \| 2 ✅ \|/ );
-		assert.match( body ?? '', /\| Lines \| 95% \| 90% ✅ \|/ );
-		assert.match( body ?? '', /Tests skipped because Quality failed\./ );
-	} );
-
-	test( 'omits sections whose artifacts are absent', () => {
-		const { write, run } = setup();
-		const { body } = run();
-		assert.doesNotMatch( body ?? '', /Code Metrics|### Coverage/ );
-	} );
-
-	test( 'still renders with no reports directory at all', () => {
-		const { result, body } = setup().run();
+	test( 'writes the comment body to OUTPUT', () => {
+		const { result, body } = run( shas );
 		assert.equal( result.status, 0 );
 		assert.match( body ?? '', /^## 📊 PR Report/ );
+		assert.match( body ?? '', /\| Violations: error \| 3 \| 2 ⚠️ \|/ );
 	} );
 
-	test( 'exits 1 when the workflow forgets to pass a SHA', () => {
-		const { result } = setup().run( { HEAD_SHA: '' } );
+	test( 'fails when a SHA is missing', () => {
+		const { result } = run( { ...shas, HEAD_SHA: '' } );
 		assert.equal( result.status, 1 );
-		assert.match( result.stderr, /::error::HEAD_SHA is not set/ );
+		assert.match( result.stdout, /::error::HEAD_SHA not set/ );
 	} );
 } );

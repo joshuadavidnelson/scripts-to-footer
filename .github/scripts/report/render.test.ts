@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 
-import type { CoverageMetric } from '../lib/types.ts';
+import type { CoverageMetric } from '../coverage.ts';
 import { renderPrReport } from './render.ts';
 import type { PrReportInput } from './render.ts';
 
@@ -17,9 +17,9 @@ const input: PrReportInput = {
 		max: { error: 2 },
 	},
 	coverage: {
-		head: { php: { lines: metric( 95, 100, 95 ) } },
-		base: { php: { lines: metric( 95, 100, 95 ) } },
-		floors: { php: { lines: 90 } },
+		head: { lines: metric( 95, 100, 95 ) },
+		base: { lines: metric( 95, 100, 95 ) },
+		floors: { lines: 90 },
 	},
 	headSha: HEAD_SHA,
 	baseSha: BASE_SHA,
@@ -45,7 +45,7 @@ describe( 'renderPrReport', () => {
 	} );
 
 	test( 'omits the coverage section when nothing was measured', () => {
-		const empty = { head: { php: {} }, base: { php: {} }, floors: undefined };
+		const empty = { head: {}, base: {}, floors: {} };
 		assert.doesNotMatch( render( { coverage: empty } ), /### Coverage/ );
 	} );
 

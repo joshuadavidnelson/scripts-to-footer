@@ -1,80 +1,90 @@
 /**
- * Renders the "PR Report" sticky comment: code metric
- * deltas and coverage deltas in one comment.
+ * Renders the "PR Report" sticky comment: code metric and coverage deltas.
  *
  * Called by the report job in .github/workflows/ci.yml, which downloads the
- * report-* artifacts the Quality and Tests workflows upload. Each section is
- * left out when its artifact is absent.
+ * report-* artifacts the Quality and Tests workflows upload. A section is left
+ * out when its artifact is absent. Needs `npm ci --omit=dev` first.
  *
  *   node .github/scripts/render-pr-report.ts
  *
- * Environment: HEAD_SHA, BASE_SHA and RUN_URL are required; REPORTS_DIR
- * (default reports), THRESHOLDS (default quality-thresholds.json), OUTPUT
- * (default <REPORTS_DIR>/pr-report.md), QUALITY_RESULT and TESTS_RESULT are
- * optional.
+ * Environment: HEAD_SHA, BASE_SHA and RUN_URL (required); REPORTS_DIR (default
+ * reports), THRESHOLDS (default quality-thresholds.json), OUTPUT (default
+ * <REPORTS_DIR>/pr-report.md), QUALITY_RESULT and TESTS_RESULT.
  */
 
 import fs from 'node:fs';
 import path from 'node:path';
 
-import { annotation } from './lib/annotations.ts';
-import { isMain } from './lib/entrypoint.ts';
-import { consoleOutput, nodeReader } from './lib/io.ts';
-import type { Output, Reader } from './lib/io.ts';
-import type { Thresholds } from './lib/types.ts';
-import { loadReports } from './report/load.ts';
+import * as core from '@actions/core';
+
+import { parseClover } from './coverage.ts';
+import type { CoverageInput } from './report/coverage-section.ts';
+import type { MetricsInput, MetricsSummary } from './report/metrics-section.ts';
 import { renderPrReport } from './report/render.ts';
 
-/** Inputs for main(). */
-export interface MainOptions {
-	readonly env?: Readonly<Record<string, string | undefined>>;
-	readonly reader?: Reader;
-	readonly write?: ( file: string, body: string ) => void;
-	readonly output?: Output;
+/** The parts of quality-thresholds.json the report reads. */
+export interface Thresholds {
+	readonly coverage?: { readonly php?: Record<string, number> };
+	readonly metrics?: { readonly max?: Record<string, number> };
 }
 
 /**
- * Renders the report described by the environment and writes it out.
- *
- * @param options Environment, filesystem and output to use.
- * @return The process exit code.
+ * Finds a report file. download-artifact puts each report-* artifact in its
+ * own subdirectory; a file directly in the reports directory works for local
+ * runs.
  */
-export function main( {
-	env = process.env,
-	reader = nodeReader,
-	write = ( file, body ) => fs.writeFileSync( file, body ),
-	output = consoleOutput,
-}: MainOptions = {} ): number {
-	const reportsDir = env.REPORTS_DIR ?? 'reports';
-	const thresholdsPath = env.THRESHOLDS ?? 'quality-thresholds.json';
-	const outputPath = env.OUTPUT ?? path.join( reportsDir, 'pr-report.md' );
-
-	const required = { HEAD_SHA: env.HEAD_SHA, BASE_SHA: env.BASE_SHA, RUN_URL: env.RUN_URL };
-	for ( const [ name, set ] of Object.entries( required ) ) {
-		if ( ! set ) {
-			output.err( annotation( 'error', `${ name } is not set` ) );
-			return 1;
-		}
-	}
-
-	const thresholds = JSON.parse( reader.read( thresholdsPath ) ) as Thresholds;
-	const { metrics, coverage } = loadReports( reader, reportsDir, thresholds );
-
-	write(
-		outputPath,
-		renderPrReport( {
-			metrics,
-			coverage,
-			headSha: required.HEAD_SHA as string,
-			baseSha: required.BASE_SHA as string,
-			runUrl: required.RUN_URL as string,
-			qualityResult: env.QUALITY_RESULT,
-			testsResult: env.TESTS_RESULT,
-		} )
-	);
-	return 0;
+function findReport( dir: string, artifact: string, file: string ): string | undefined {
+	return [ path.join( dir, artifact, file ), path.join( dir, file ) ].find( ( candidate ) => fs.existsSync( candidate ) );
 }
 
-if ( isMain( import.meta.url ) ) {
-	process.exitCode = main();
+/**
+ * Reads whichever report sections exist.
+ *
+ * @param dir        Directory holding the downloaded report-* artifacts.
+ * @param thresholds Parsed quality-thresholds.json.
+ * @return The input for each section, null where its artifact is absent.
+ */
+export function loadReports( dir: string, thresholds: Thresholds ): { metrics: MetricsInput | null; coverage: CoverageInput | null } {
+	const readJson = ( file: string ): MetricsSummary | null => {
+		const found = findReport( dir, 'report-metrics', file );
+		return found ? ( JSON.parse( fs.readFileSync( found, 'utf8' ) ) as MetricsSummary ) : null;
+	};
+	const head = readJson( 'metrics-summary.json' );
+	const metrics = head ? { head, base: readJson( 'base-summary.json' ) ?? {}, max: thresholds.metrics?.max ?? {} } : null;
+
+	// Absent until the Tests workflow uploads report-coverage.
+	const headClover = findReport( dir, 'report-coverage', 'php-clover.xml' );
+	const baseClover = findReport( dir, 'report-coverage', 'php-base-clover.xml' );
+	const coverage = headClover
+		? {
+				head: parseClover( fs.readFileSync( headClover, 'utf8' ) ),
+				base: baseClover ? parseClover( fs.readFileSync( baseClover, 'utf8' ) ) : {},
+				floors: thresholds.coverage?.php ?? {},
+			}
+		: null;
+
+	return { metrics, coverage };
+}
+
+if ( import.meta.main ) {
+	const { env } = process;
+	const missing = [ 'HEAD_SHA', 'BASE_SHA', 'RUN_URL' ].filter( ( name ) => ! env[ name ] );
+	if ( missing.length > 0 ) {
+		core.setFailed( `${ missing.join( ', ' ) } not set` );
+	} else {
+		const reportsDir = env.REPORTS_DIR ?? 'reports';
+		const thresholds = JSON.parse( fs.readFileSync( env.THRESHOLDS ?? 'quality-thresholds.json', 'utf8' ) ) as Thresholds;
+		const body = renderPrReport( {
+			...loadReports( reportsDir, thresholds ),
+			headSha: env.HEAD_SHA as string,
+			baseSha: env.BASE_SHA as string,
+			runUrl: env.RUN_URL as string,
+			qualityResult: env.QUALITY_RESULT,
+			testsResult: env.TESTS_RESULT,
+		} );
+		fs.writeFileSync( env.OUTPUT ?? path.join( reportsDir, 'pr-report.md' ), body );
+		if ( env.GITHUB_STEP_SUMMARY ) {
+			await core.summary.addRaw( body ).write();
+		}
+	}
 }

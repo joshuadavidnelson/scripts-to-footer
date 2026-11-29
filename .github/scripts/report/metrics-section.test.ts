@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 
-import type { MetricsSummary } from '../lib/types.ts';
 import { hasMetricsBaseline, renderMetricsSection, value } from './metrics-section.ts';
+import type { MetricsSummary } from './metrics-section.ts';
 
 const MAX = { critical: 0, error: 2, avgCyclomaticComplexityByClass: 14, avgEfferentCoupling: 2 };
 const CC = ( n: number ): MetricsSummary => ( { Complexity: { avgCyclomaticComplexityByClass: n } } );
