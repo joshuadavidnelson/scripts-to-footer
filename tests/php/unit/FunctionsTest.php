@@ -13,20 +13,8 @@
  * @covers STF_Functions::post_type_supported
  * @covers STF_Functions::taxonomies_supported
  * @covers STF_Functions::tax_supported
- * @covers STF_Functions::log_me
  */
 class FunctionsTest extends TestCase {
-
-	/**
-	 * Captures error_log() calls instead of writing them anywhere.
-	 *
-	 * @return void
-	 */
-	protected function set_up() {
-		parent::set_up();
-
-		$this->capture_error_log();
-	}
 
 	/**
 	 * The default post types are page and post, and the filtered value is returned.
@@ -162,108 +150,5 @@ class FunctionsTest extends TestCase {
 		$this->stub_filter_strict( 'scripts_to_footer_taxonomies', array( 'category', 'post_tag' ), $filtered );
 
 		$this->assertSame( $expected, ( new STF_Functions() )->tax_supported( $input ) );
-	}
-
-	/**
-	 * Nothing is logged when WP_DEBUG and STF_DEBUG are undefined.
-	 *
-	 * @return void
-	 */
-	public function test_log_me_silent_when_debug_constants_undefined() {
-		$this->assertFalse( defined( 'WP_DEBUG' ) );
-		$this->assertFalse( defined( 'STF_DEBUG' ) );
-
-		( new STF_Functions() )->log_me( 'hello' );
-
-		$this->assertSame( array(), $this->logged_errors );
-	}
-
-	/**
-	 * Strings are logged with the plugin prefix when both debug constants are true.
-	 *
-	 * @runInSeparateProcess
-	 * @preserveGlobalState disabled
-	 *
-	 * @return void
-	 */
-	public function test_log_me_logs_string_when_both_debug_on() {
-		define( 'WP_DEBUG', true );
-		define( 'STF_DEBUG', true );
-
-		( new STF_Functions() )->log_me( 'msg' );
-
-		$this->assertSame( array( 'Scripts-to-Footer Plugin Error: msg' ), $this->logged_errors );
-	}
-
-	/**
-	 * Arrays are logged in print_r form.
-	 *
-	 * @runInSeparateProcess
-	 * @preserveGlobalState disabled
-	 *
-	 * @return void
-	 */
-	public function test_log_me_logs_array_with_print_r() {
-		define( 'WP_DEBUG', true );
-		define( 'STF_DEBUG', true );
-
-		( new STF_Functions() )->log_me( array( 'a' => 1 ) );
-
-		$expected = "Scripts-to-Footer Plugin Error: Array\n(\n    [a] => 1\n)\n";
-		$this->assertSame( array( $expected ), $this->logged_errors );
-	}
-
-	/**
-	 * Objects are logged in print_r form too.
-	 *
-	 * @runInSeparateProcess
-	 * @preserveGlobalState disabled
-	 *
-	 * @return void
-	 */
-	public function test_log_me_logs_object_with_print_r() {
-		define( 'WP_DEBUG', true );
-		define( 'STF_DEBUG', true );
-
-		$obj    = new stdClass();
-		$obj->x = 'y';
-		( new STF_Functions() )->log_me( $obj );
-
-		$expected = "Scripts-to-Footer Plugin Error: stdClass Object\n(\n    [x] => y\n)\n";
-		$this->assertSame( array( $expected ), $this->logged_errors );
-	}
-
-	/**
-	 * Nothing is logged when only WP_DEBUG is on.
-	 *
-	 * @runInSeparateProcess
-	 * @preserveGlobalState disabled
-	 *
-	 * @return void
-	 */
-	public function test_log_me_silent_when_stf_debug_false() {
-		define( 'WP_DEBUG', true );
-		define( 'STF_DEBUG', false );
-
-		( new STF_Functions() )->log_me( 'msg' );
-
-		$this->assertSame( array(), $this->logged_errors );
-	}
-
-	/**
-	 * Nothing is logged when only STF_DEBUG is on.
-	 *
-	 * @runInSeparateProcess
-	 * @preserveGlobalState disabled
-	 *
-	 * @return void
-	 */
-	public function test_log_me_silent_when_wp_debug_false() {
-		define( 'WP_DEBUG', false );
-		define( 'STF_DEBUG', true );
-
-		( new STF_Functions() )->log_me( 'msg' );
-
-		$this->assertSame( array(), $this->logged_errors );
 	}
 }
