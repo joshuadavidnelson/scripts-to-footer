@@ -1,7 +1,7 @@
 /**
  * The dynamic `stf_{$post_type}` filter excludes one singular post type.
  */
-import { test } from '@wordpress/e2e-test-utils-playwright';
+import { test } from '../../config/test';
 
 /**
  * Internal dependencies

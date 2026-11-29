@@ -2,7 +2,7 @@
  * Custom post types and taxonomies are unsupported until a site opts them in
  * through `scripts_to_footer_post_types` / `scripts_to_footer_taxonomies`.
  */
-import { test } from '@wordpress/e2e-test-utils-playwright';
+import { test } from '../../config/test';
 
 /**
  * Internal dependencies

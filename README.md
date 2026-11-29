@@ -113,8 +113,9 @@ The suite runs against its own wp-env environment, defined in `.wp-env.test.json
 
 How it is organised:
 
-- `tests/e2e/fixtures/` holds mu-plugins mapped into the e2e site. Each one returns early unless `STF_TEST_FIXTURES` is defined, and only `.wp-env.test.json` defines it. They enqueue a known set of scripts (`stf-test-scripts.php`), register an unsupported custom post type and taxonomy (`stf-test-cpt.php`), let specs override any `stf_` / `scripts_to_footer_` filter through one JSON option (`stf-test-filters.php`), and expose plugin options and raw `stf_exclude` meta over REST (`stf-test-api.php`).
+- `tests/e2e/fixtures/` holds mu-plugins mapped into the e2e site. Each one returns early unless `STF_TEST_FIXTURES` is defined, and only `.wp-env.test.json` defines it. They enqueue a known set of scripts (`stf-test-scripts.php`), register an unsupported custom post type and taxonomy (`stf-test-cpt.php`), let specs override any `stf_` / `scripts_to_footer_` filter through one JSON option (`stf-test-filters.php`), and expose plugin options, raw `stf_exclude` meta and the debug log over REST (`stf-test-api.php`).
 - `tests/e2e/config/` holds global setup, per-role authentication, seeding, and the placement assertions (`scripts.ts`).
+- Specs import `test` and `expect` from `tests/e2e/config/test.ts`. It fails any test during which the plugin's own files logged a PHP fatal error, warning, notice or deprecation to `debug.log`; core, theme and other code is ignored. A test that expects a plugin notice allows it with `test.use( { allowedPluginDiagnostics: [ /pattern/ ] } )`.
 - Projects run in order: `auth` → `smoke` (a gate that fails fast if the environment or plugin isn't up) → `chromium` (everything else) → `lifecycle` (deactivate, reactivate and uninstall, which run last because they change plugin state).
 
-CI (`.github/workflows/e2e-playwright.yml`) runs the suite across WordPress and PHP versions, and fails the run if `debug.log` contains a PHP fatal error.
+CI (`.github/workflows/e2e-playwright.yml`) runs the suite across WordPress and PHP versions, and uploads each run's `debug.log` as an artifact.

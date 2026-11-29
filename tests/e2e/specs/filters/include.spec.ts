@@ -2,7 +2,7 @@
  * The `stf_include` master filter. The plugin's own callback sits at priority
  * 10 and ignores the incoming value, so overrides run at AFTER_PLUGIN.
  */
-import { test } from '@wordpress/e2e-test-utils-playwright';
+import { test } from '../../config/test';
 
 /**
  * Internal dependencies

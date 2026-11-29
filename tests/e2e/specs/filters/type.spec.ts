@@ -1,7 +1,7 @@
 /**
  * The dynamic `stf_{$type}` filters override the per-view exclusion options.
  */
-import { test } from '@wordpress/e2e-test-utils-playwright';
+import { test } from '../../config/test';
 
 /**
  * Internal dependencies

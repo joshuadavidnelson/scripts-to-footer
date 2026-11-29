@@ -1,7 +1,7 @@
 /**
  * Editor role: no access to the plugin settings, full use of the meta box.
  */
-import { test, expect } from '@wordpress/e2e-test-utils-playwright';
+import { test, expect } from '../../config/test';
 
 /**
  * Internal dependencies

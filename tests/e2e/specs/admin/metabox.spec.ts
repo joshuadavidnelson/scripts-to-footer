@@ -3,7 +3,7 @@
  * per-post `stf_exclude` switch, its legacy `'on'` value, and its absence on
  * unsupported post types.
  */
-import { test, expect } from '@wordpress/e2e-test-utils-playwright';
+import { test, expect } from '../../config/test';
 
 /**
  * Internal dependencies
