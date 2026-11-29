@@ -30,23 +30,6 @@
 class AdminSettingsTest extends TestCase {
 
 	/**
-	 * Recorded arguments of every checked() call.
-	 *
-	 * @var array
-	 */
-	private $checked_calls = array();
-
-	/**
-	 * Resets recorded calls.
-	 *
-	 * @return void
-	 */
-	protected function set_up() {
-		parent::set_up();
-		$this->checked_calls = array();
-	}
-
-	/**
 	 * Stubs the post type and taxonomy support filters.
 	 *
 	 * @param mixed $post_types Post types reply.
@@ -54,74 +37,8 @@ class AdminSettingsTest extends TestCase {
 	 * @return void
 	 */
 	private function stub_supported( $post_types, $taxes ) {
-		$this->stub_filter_strict( 'scripts_to_footer_post_types', array( 'page', 'post' ), $post_types );
-		$this->stub_filter_strict( 'scripts_to_footer_taxonomies', array( 'category', 'post_tag' ), $taxes );
-	}
-
-	/**
-	 * Stubs absint() with real behavior.
-	 *
-	 * @return void
-	 */
-	private function stub_absint() {
-		WP_Mock::userFunction(
-			'absint',
-			array(
-				'return' => function ( $value ) {
-					return abs( (int) $value );
-				},
-			)
-		);
-	}
-
-	/**
-	 * Stubs checked(), recording its exact arguments and mimicking WordPress.
-	 *
-	 * @return void
-	 */
-	private function stub_checked() {
-		WP_Mock::userFunction(
-			'checked',
-			array(
-				'return' => function ( ...$args ) {
-					$this->checked_calls[] = $args;
-
-					return self::core_checked( $args[0], $args[1] );
-				},
-			)
-		);
-	}
-
-	/**
-	 * Stubs esc_attr() so escaped values are visibly marked as ESC(value).
-	 *
-	 * @return void
-	 */
-	private function stub_esc_attr() {
-		WP_Mock::userFunction(
-			'esc_attr',
-			array(
-				'return' => function ( $value ) {
-					return 'ESC(' . $value . ')';
-				},
-			)
-		);
-	}
-
-	/**
-	 * Stubs esc_html() so escaped values are visibly marked as HTML(value).
-	 *
-	 * @return void
-	 */
-	private function stub_esc_html() {
-		WP_Mock::userFunction(
-			'esc_html',
-			array(
-				'return' => function ( $value ) {
-					return 'HTML(' . $value . ')';
-				},
-			)
-		);
+		$this->stub_post_types( $post_types );
+		$this->stub_taxonomies( $taxes );
 	}
 
 	/**
@@ -359,7 +276,7 @@ class AdminSettingsTest extends TestCase {
 	 * @return void
 	 */
 	public function test_post_type_options() {
-		$this->stub_filter_strict( 'scripts_to_footer_post_types', array( 'page', 'post' ), array( 'page', 'book' ) );
+		$this->stub_post_types( array( 'page', 'book' ) );
 
 		$this->assertSame(
 			array( 'stf_exclude_page_archive', 'stf_exclude_book_archive' ),
@@ -373,7 +290,7 @@ class AdminSettingsTest extends TestCase {
 	 * @return void
 	 */
 	public function test_post_type_options_non_array() {
-		$this->stub_filter_strict( 'scripts_to_footer_post_types', array( 'page', 'post' ), 'x' );
+		$this->stub_post_types( 'x' );
 
 		$this->assertSame( array(), ( new STF_Admin_Settings() )->post_type_options() );
 	}
@@ -384,7 +301,7 @@ class AdminSettingsTest extends TestCase {
 	 * @return void
 	 */
 	public function test_taxonomy_options() {
-		$this->stub_filter_strict( 'scripts_to_footer_taxonomies', array( 'category', 'post_tag' ), array( 'category', 'genre' ) );
+		$this->stub_taxonomies( array( 'category', 'genre' ) );
 
 		$this->assertSame(
 			array( 'stf_exclude_category_archive', 'stf_exclude_genre_archive' ),
@@ -398,7 +315,7 @@ class AdminSettingsTest extends TestCase {
 	 * @return void
 	 */
 	public function test_taxonomy_options_non_array() {
-		$this->stub_filter_strict( 'scripts_to_footer_taxonomies', array( 'category', 'post_tag' ), null );
+		$this->stub_taxonomies( null );
 
 		$this->assertSame( array(), ( new STF_Admin_Settings() )->taxonomy_options() );
 	}
@@ -474,15 +391,15 @@ class AdminSettingsTest extends TestCase {
 	 * @return void
 	 */
 	public function test_checkbox_field_unset( $method, $key ) {
-		$this->stub_esc_attr();
-		$this->stub_checked();
+		$this->stub_marked( 'esc_attr', 'ESC' );
+		$checked  = $this->stub_checked();
 		$settings = new STF_Admin_Settings();
 
 		$this->expectOutputString( '<input type="checkbox" name="ESC(scripts-to-footer)[' . $key . ']"  value="1">' );
 
 		$settings->$method();
 
-		$this->assertSame( array( array( 0, 1, false ) ), $this->checked_calls );
+		$this->assertSame( array( array( 0, 1, false ) ), $checked->getArrayCopy() );
 		$this->assertSame( 0, $this->get_property( $settings, 'options' )[ $key ] );
 	}
 
@@ -496,8 +413,8 @@ class AdminSettingsTest extends TestCase {
 	 * @return void
 	 */
 	public function test_checkbox_field_set( $method, $key ) {
-		$this->stub_esc_attr();
-		$this->stub_checked();
+		$this->stub_marked( 'esc_attr', 'ESC' );
+		$checked  = $this->stub_checked();
 		$settings = new STF_Admin_Settings();
 		$this->set_property( $settings, 'options', array( $key => 1 ) );
 
@@ -505,7 +422,7 @@ class AdminSettingsTest extends TestCase {
 
 		$settings->$method();
 
-		$this->assertSame( array( array( 1, 1, false ) ), $this->checked_calls );
+		$this->assertSame( array( array( 1, 1, false ) ), $checked->getArrayCopy() );
 	}
 
 	/**
@@ -528,10 +445,10 @@ class AdminSettingsTest extends TestCase {
 	 * @return void
 	 */
 	public function test_post_type_archives_field() {
-		$this->stub_filter_strict( 'scripts_to_footer_post_types', array( 'page', 'post' ), array( 'page', 'book' ) );
-		$this->stub_checked();
-		$this->stub_esc_attr();
-		$this->stub_esc_html();
+		$this->stub_post_types( array( 'page', 'book' ) );
+		$checked = $this->stub_checked();
+		$this->stub_marked( 'esc_attr', 'ESC' );
+		$this->stub_marked( 'esc_html', 'HTML' );
 		WP_Mock::userFunction( 'get_post_type_object' )
 			->once()
 			->with( 'page' )
@@ -553,7 +470,7 @@ class AdminSettingsTest extends TestCase {
 
 		$settings->stf_post_type_archives();
 
-		$this->assertSame( array( array( 0, 1, false ), array( 1, 1, false ) ), $this->checked_calls );
+		$this->assertSame( array( array( 0, 1, false ), array( 1, 1, false ) ), $checked->getArrayCopy() );
 	}
 
 	/**
@@ -562,7 +479,7 @@ class AdminSettingsTest extends TestCase {
 	 * @return void
 	 */
 	public function test_post_type_archives_field_non_array() {
-		$this->stub_filter_strict( 'scripts_to_footer_post_types', array( 'page', 'post' ), false );
+		$this->stub_post_types( false );
 
 		$this->expectOutputString( '' );
 
@@ -575,10 +492,10 @@ class AdminSettingsTest extends TestCase {
 	 * @return void
 	 */
 	public function test_taxonomy_archives_field() {
-		$this->stub_filter_strict( 'scripts_to_footer_taxonomies', array( 'category', 'post_tag' ), array( 'category', 'genre' ) );
-		$this->stub_checked();
-		$this->stub_esc_attr();
-		$this->stub_esc_html();
+		$this->stub_taxonomies( array( 'category', 'genre' ) );
+		$checked = $this->stub_checked();
+		$this->stub_marked( 'esc_attr', 'ESC' );
+		$this->stub_marked( 'esc_html', 'HTML' );
 		WP_Mock::userFunction( 'get_taxonomy' )
 			->once()
 			->with( 'category' )
@@ -600,7 +517,7 @@ class AdminSettingsTest extends TestCase {
 
 		$settings->stf_taxonomy_archives();
 
-		$this->assertSame( array( array( 1, 1, false ), array( 0, 1, false ) ), $this->checked_calls );
+		$this->assertSame( array( array( 1, 1, false ), array( 0, 1, false ) ), $checked->getArrayCopy() );
 	}
 
 	/**
@@ -609,7 +526,7 @@ class AdminSettingsTest extends TestCase {
 	 * @return void
 	 */
 	public function test_taxonomy_archives_field_non_array() {
-		$this->stub_filter_strict( 'scripts_to_footer_taxonomies', array( 'category', 'post_tag' ), 'x' );
+		$this->stub_taxonomies( 'x' );
 
 		$this->expectOutputString( '' );
 

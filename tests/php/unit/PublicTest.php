@@ -54,22 +54,6 @@ class PublicTest extends TestCase {
 	}
 
 	/**
-	 * Stubs absint() as WordPress does, since the unit suite doesn't load WordPress.
-	 *
-	 * @return void
-	 */
-	private function stub_absint() {
-		WP_Mock::userFunction(
-			'absint',
-			array(
-				'return' => function ( $value ) {
-					return abs( (int) $value );
-				},
-			)
-		);
-	}
-
-	/**
 	 * Stubs the option read behind stf_get_option().
 	 *
 	 * @param mixed $options The stored 'scripts-to-footer' option value.
@@ -105,26 +89,6 @@ class PublicTest extends TestCase {
 				'return' => $post_type,
 			)
 		);
-	}
-
-	/**
-	 * Stubs the supported post types filter.
-	 *
-	 * @param mixed $reply Supported post types the filter returns.
-	 * @return void
-	 */
-	private function stub_post_types( $reply ) {
-		$this->stub_filter_strict( 'scripts_to_footer_post_types', array( 'page', 'post' ), $reply );
-	}
-
-	/**
-	 * Stubs the supported taxonomies filter.
-	 *
-	 * @param mixed $reply Supported taxonomies the filter returns.
-	 * @return void
-	 */
-	private function stub_taxonomies( $reply ) {
-		$this->stub_filter_strict( 'scripts_to_footer_taxonomies', array( 'category', 'post_tag' ), $reply );
 	}
 
 	/**

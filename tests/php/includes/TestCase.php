@@ -151,6 +151,105 @@ class TestCase extends \Yoast\PHPUnitPolyfills\TestCases\TestCase {
 	}
 
 	/**
+	 * Stubs the supported post types filter, asserting it receives the documented default.
+	 *
+	 * @param mixed $reply The value the filter returns.
+	 * @return void
+	 */
+	protected function stub_post_types( $reply ) {
+		$this->stub_filter_strict( 'scripts_to_footer_post_types', array( 'page', 'post' ), $reply );
+	}
+
+	/**
+	 * Stubs the supported taxonomies filter, asserting it receives the documented default.
+	 *
+	 * @param mixed $reply The value the filter returns.
+	 * @return void
+	 */
+	protected function stub_taxonomies( $reply ) {
+		$this->stub_filter_strict( 'scripts_to_footer_taxonomies', array( 'category', 'post_tag' ), $reply );
+	}
+
+	/**
+	 * Stubs absint() with real behavior.
+	 *
+	 * @return void
+	 */
+	protected function stub_absint() {
+		WP_Mock::userFunction(
+			'absint',
+			array(
+				'return' => function ( $value ) {
+					return abs( (int) $value );
+				},
+			)
+		);
+	}
+
+	/**
+	 * Stubs $name so its output is visibly marked, as MARKER(arg|arg).
+	 *
+	 * @param string $name   The function name, such as esc_attr.
+	 * @param string $marker The marker wrapped around the arguments.
+	 * @return void
+	 */
+	protected function stub_marked( $name, $marker ) {
+		WP_Mock::userFunction(
+			$name,
+			array(
+				'return' => function ( ...$args ) use ( $marker ) {
+					return $marker . '(' . implode( '|', $args ) . ')';
+				},
+			)
+		);
+	}
+
+	/**
+	 * Stubs $name to record the arguments of each call and return true.
+	 *
+	 * @param string $name The function name.
+	 * @return ArrayObject The argument lists, one per call, in call order.
+	 */
+	protected function record_calls( $name ) {
+		$calls = new ArrayObject();
+
+		WP_Mock::userFunction(
+			$name,
+			array(
+				'return' => function ( ...$args ) use ( $calls ) {
+					$calls[] = $args;
+
+					return true;
+				},
+			)
+		);
+
+		return $calls;
+	}
+
+	/**
+	 * Stubs checked() like WordPress, recording the arguments of each call.
+	 *
+	 * @return ArrayObject The argument lists, one per call, in call order.
+	 */
+	protected function stub_checked() {
+		$calls = new ArrayObject();
+
+		WP_Mock::userFunction(
+			'checked',
+			array(
+				'return' => function ( ...$args ) use ( $calls ) {
+					$calls[] = $args;
+
+					return self::core_checked( $args[0], $args[1] );
+				},
+			)
+		);
+
+		return $calls;
+	}
+
+	/**
 	 * A faithful port of WordPress core's checked() (via __checked_selected_helper()).
 	 *
 	 * @param mixed $checked The value to test.

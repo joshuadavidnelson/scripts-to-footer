@@ -22,7 +22,7 @@ class FunctionsTest extends TestCase {
 	 * @return void
 	 */
 	public function test_post_types_supported_returns_filtered_array() {
-		$this->stub_filter_strict( 'scripts_to_footer_post_types', array( 'page', 'post' ), array( 'page', 'book' ) );
+		$this->stub_post_types( array( 'page', 'book' ) );
 
 		$this->assertSame( array( 'page', 'book' ), ( new STF_Functions() )->post_types_supported() );
 	}
@@ -33,7 +33,7 @@ class FunctionsTest extends TestCase {
 	 * @return void
 	 */
 	public function test_post_types_supported_default() {
-		$this->stub_filter_strict( 'scripts_to_footer_post_types', array( 'page', 'post' ), array( 'page', 'post' ) );
+		$this->stub_post_types( array( 'page', 'post' ) );
 
 		$this->assertSame( array( 'page', 'post' ), ( new STF_Functions() )->post_types_supported() );
 	}
@@ -44,7 +44,7 @@ class FunctionsTest extends TestCase {
 	 * @return void
 	 */
 	public function test_post_types_supported_non_array_is_false() {
-		$this->stub_filter_strict( 'scripts_to_footer_post_types', array( 'page', 'post' ), 'page' );
+		$this->stub_post_types( 'page' );
 
 		$this->assertFalse( ( new STF_Functions() )->post_types_supported() );
 	}
@@ -82,7 +82,7 @@ class FunctionsTest extends TestCase {
 	 * @return void
 	 */
 	public function test_post_type_supported( $filtered, $input, $expected ) {
-		$this->stub_filter_strict( 'scripts_to_footer_post_types', array( 'page', 'post' ), $filtered );
+		$this->stub_post_types( $filtered );
 
 		$this->assertSame( $expected, ( new STF_Functions() )->post_type_supported( $input ) );
 	}
@@ -93,7 +93,7 @@ class FunctionsTest extends TestCase {
 	 * @return void
 	 */
 	public function test_taxonomies_supported_returns_filtered_array() {
-		$this->stub_filter_strict( 'scripts_to_footer_taxonomies', array( 'category', 'post_tag' ), array( 'genre' ) );
+		$this->stub_taxonomies( array( 'genre' ) );
 
 		$this->assertSame( array( 'genre' ), ( new STF_Functions() )->taxonomies_supported() );
 	}
@@ -104,7 +104,7 @@ class FunctionsTest extends TestCase {
 	 * @return void
 	 */
 	public function test_taxonomies_supported_default() {
-		$this->stub_filter_strict( 'scripts_to_footer_taxonomies', array( 'category', 'post_tag' ), array( 'category', 'post_tag' ) );
+		$this->stub_taxonomies( array( 'category', 'post_tag' ) );
 
 		$this->assertSame( array( 'category', 'post_tag' ), ( new STF_Functions() )->taxonomies_supported() );
 	}
@@ -115,7 +115,7 @@ class FunctionsTest extends TestCase {
 	 * @return void
 	 */
 	public function test_taxonomies_supported_non_array_is_false() {
-		$this->stub_filter_strict( 'scripts_to_footer_taxonomies', array( 'category', 'post_tag' ), null );
+		$this->stub_taxonomies( null );
 
 		$this->assertFalse( ( new STF_Functions() )->taxonomies_supported() );
 	}
@@ -151,7 +151,7 @@ class FunctionsTest extends TestCase {
 	 * @return void
 	 */
 	public function test_tax_supported( $filtered, $input, $expected ) {
-		$this->stub_filter_strict( 'scripts_to_footer_taxonomies', array( 'category', 'post_tag' ), $filtered );
+		$this->stub_taxonomies( $filtered );
 
 		$this->assertSame( $expected, ( new STF_Functions() )->tax_supported( $input ) );
 	}

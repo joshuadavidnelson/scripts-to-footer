@@ -62,16 +62,6 @@ class AdminTest extends TestCase {
 	}
 
 	/**
-	 * Stubs the supported post types filter strictly.
-	 *
-	 * @param array $reply Filtered post types.
-	 * @return void
-	 */
-	private function stub_post_types( array $reply ) {
-		$this->stub_filter_strict( 'scripts_to_footer_post_types', array( 'page', 'post' ), $reply );
-	}
-
-	/**
 	 * Arranges a posted nonce that is read the way WordPress requires.
 	 *
 	 * The nonce must be unslashed, then sanitized, then verified. Each step returns a
