@@ -11,7 +11,6 @@ const RUN_URL = 'https://github.com/o/r/actions/runs/1';
 const metric = ( covered: number, total: number, pct: number ): CoverageMetric => ( { covered, total, pct } );
 
 const input: PrReportInput = {
-	quality: { phpcs: { outcome: 'success' }, phpstan: { outcome: 'success' }, phpmd: { outcome: 'success' } },
 	metrics: {
 		head: { OOP: { classes: 5 }, Violations: { error: 0 } },
 		base: { OOP: { classes: 5 }, Violations: { error: 0 } },
@@ -29,19 +28,17 @@ const input: PrReportInput = {
 const render = ( extra: Partial<PrReportInput> = {} ) => renderPrReport( { ...input, ...extra } );
 
 describe( 'renderPrReport', () => {
-	test( 'orders heading, SHA line, quality, metrics, coverage and footer', () => {
+	test( 'orders heading, SHA line, metrics, coverage and footer', () => {
 		const body = render();
 		const at = ( text: string ) => body.indexOf( text );
 		assert.ok( body.startsWith( '## 📊 PR Report\n\n`bbbbbbb` (base) → `aaaaaaa` (PR)' ) );
-		assert.ok( at( '### PHP code quality' ) < at( '### Code Metrics' ) );
 		assert.ok( at( '### Code Metrics' ) < at( '### Coverage' ) );
 		assert.ok( at( '### Coverage' ) < at( RUN_URL ) );
 		assert.match( body, /<sub>.*\[the CI run\]\(https:\/\/github\.com\/o\/r\/actions\/runs\/1\)/ );
 	} );
 
 	test( 'omits each section when its data is absent', () => {
-		const body = render( { quality: null, coverage: null } );
-		assert.doesNotMatch( body, /PHP code quality/ );
+		const body = render( { coverage: null } );
 		assert.doesNotMatch( body, /### Coverage/ );
 		assert.match( body, /### Code Metrics/ );
 		assert.doesNotMatch( render( { metrics: null } ), /### Code Metrics/ );

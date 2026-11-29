@@ -23,13 +23,12 @@ describe( 'main', () => {
 		const written: Record<string, string> = {};
 		const code = main( {
 			env: { ...env, QUALITY_RESULT: 'failure', TESTS_RESULT: 'skipped' },
-			reader: memoryReader( { 't.json': THRESHOLDS, 'r/report-quality/quality.json': '{"phpcs":{"outcome":"success"}}' } ),
+			reader: memoryReader( { 't.json': THRESHOLDS } ),
 			write: ( file, body ) => void ( written[ file ] = body ),
 			output: captureOutput(),
 		} );
 		assert.equal( code, 0 );
 		assert.match( written[ 'out.md' ] ?? '', /^## 📊 PR Report/ );
-		assert.match( written[ 'out.md' ] ?? '', /\| PHPCS \| ✅ \|/ );
 		assert.match( written[ 'out.md' ] ?? '', /Tests skipped because Quality failed\./ );
 	} );
 
@@ -72,13 +71,11 @@ describe( 'the CLI', () => {
 
 	test( 'renders every section from the report-* artifact directories', () => {
 		const { write, run } = setup();
-		write( 'reports/report-quality/quality.json', { phpcs: { outcome: 'success' }, phpstan: { outcome: 'failure' }, phpmd: { outcome: 'success' } } );
 		write( 'reports/report-metrics/metrics-summary.json', { OOP: { classes: 4 }, Violations: { critical: 0, error: 1 } } );
 		write( 'reports/report-metrics/base-summary.json', { OOP: { classes: 4 }, Violations: { critical: 0, error: 1 } } );
 		write( 'reports/report-coverage/php-clover.xml', CLOVER );
 		const { result, body } = run( { QUALITY_RESULT: 'failure', TESTS_RESULT: 'skipped' } );
 		assert.equal( result.status, 0 );
-		assert.match( body ?? '', /\| PHPStan \| ❌ \|/ );
 		assert.match( body ?? '', /\| Violations: error \| 1 \| 1 \| — \| 2 ✅ \|/ );
 		assert.match( body ?? '', /\| Lines \| 95% \| 90% ✅ \|/ );
 		assert.match( body ?? '', /Tests skipped because Quality failed\./ );
@@ -86,9 +83,7 @@ describe( 'the CLI', () => {
 
 	test( 'omits sections whose artifacts are absent', () => {
 		const { write, run } = setup();
-		write( 'reports/report-quality/quality.json', { phpcs: { outcome: 'success' } } );
 		const { body } = run();
-		assert.match( body ?? '', /### PHP code quality/ );
 		assert.doesNotMatch( body ?? '', /Code Metrics|### Coverage/ );
 	} );
 

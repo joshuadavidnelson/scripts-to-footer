@@ -35,11 +35,3 @@ export interface Thresholds {
 		readonly gate?: readonly string[];
 	};
 }
-
-/** One tool's entry in the report-quality artifact. */
-export interface QualityOutcome {
-	readonly outcome?: string;
-}
-
-/** The report-quality artifact. */
-export type QualityReport = Record<string, QualityOutcome | undefined>;

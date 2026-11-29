@@ -1,5 +1,5 @@
 /**
- * Renders the "PR Report" sticky comment: PHP code quality, code metric
+ * Renders the "PR Report" sticky comment: code metric
  * deltas and coverage deltas in one comment.
  *
  * Called by the report job in .github/workflows/ci.yml, which downloads the
@@ -58,12 +58,11 @@ export function main( {
 	}
 
 	const thresholds = JSON.parse( reader.read( thresholdsPath ) ) as Thresholds;
-	const { quality, metrics, coverage } = loadReports( reader, reportsDir, thresholds );
+	const { metrics, coverage } = loadReports( reader, reportsDir, thresholds );
 
 	write(
 		outputPath,
 		renderPrReport( {
-			quality,
 			metrics,
 			coverage,
 			headSha: required.HEAD_SHA as string,

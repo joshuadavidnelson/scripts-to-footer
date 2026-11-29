@@ -2,17 +2,13 @@
  * Assembles the "PR Report" sticky comment from its sections.
  */
 
-import type { QualityReport } from '../lib/types.ts';
 import { renderCoverageSection } from './coverage-section.ts';
 import type { CoverageInput } from './coverage-section.ts';
 import { renderMetricsSection } from './metrics-section.ts';
 import type { MetricsInput } from './metrics-section.ts';
-import { renderQualitySection } from './quality-section.ts';
 
 /** Input for renderPrReport. A null section is left out. */
 export interface PrReportInput {
-	/** The report-quality artifact. */
-	readonly quality: QualityReport | null;
 	/** Metrics section input. */
 	readonly metrics: MetricsInput | null;
 	/** Coverage section input. */
@@ -35,14 +31,11 @@ export interface PrReportInput {
  * @param input Section data, SHAs, run URL and job results.
  * @return Markdown body.
  */
-export function renderPrReport( { quality, metrics, coverage, headSha, baseSha, runUrl, qualityResult, testsResult }: PrReportInput ): string {
+export function renderPrReport( { metrics, coverage, headSha, baseSha, runUrl, qualityResult, testsResult }: PrReportInput ): string {
 	const shortHead = headSha.slice( 0, 7 );
 	const shortBase = baseSha.slice( 0, 7 );
 
 	const sections: string[] = [];
-	if ( quality ) {
-		sections.push( renderQualitySection( quality ), '' );
-	}
 	if ( metrics ) {
 		sections.push( renderMetricsSection( metrics ), '' );
 	}

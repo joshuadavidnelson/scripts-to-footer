@@ -5,14 +5,13 @@
 import path from 'node:path';
 
 import { parseClover } from '../coverage.ts';
-import type { MetricsSummary, QualityReport, Thresholds } from '../lib/types.ts';
+import type { MetricsSummary, Thresholds } from '../lib/types.ts';
 import type { Reader } from '../lib/io.ts';
 import type { CoverageInput } from './coverage-section.ts';
 import type { MetricsInput } from './metrics-section.ts';
 
 /** The sections that have data, ready for renderPrReport. */
 export interface LoadedReports {
-	readonly quality: QualityReport | null;
 	readonly metrics: MetricsInput | null;
 	readonly coverage: CoverageInput | null;
 }
@@ -46,8 +45,6 @@ export function loadReports( reader: Reader, reportsDir: string, thresholds: Thr
 		return found ? ( JSON.parse( reader.read( found ) ) as T ) : null;
 	};
 
-	const quality = readJson<QualityReport>( 'report-quality', 'quality.json' );
-
 	const headSummary = readJson<MetricsSummary>( 'report-metrics', 'metrics-summary.json' );
 	const baseSummary = readJson<MetricsSummary>( 'report-metrics', 'base-summary.json' );
 	const metrics = headSummary ? { head: headSummary, base: baseSummary || {}, max: thresholds.metrics?.max ?? {} } : null;
@@ -64,5 +61,5 @@ export function loadReports( reader: Reader, reportsDir: string, thresholds: Thr
 		};
 	}
 
-	return { quality, metrics, coverage };
+	return { metrics, coverage };
 }
