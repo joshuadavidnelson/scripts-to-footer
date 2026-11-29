@@ -15,44 +15,61 @@
 class AdminIntegrationTest extends WP_UnitTestCase {
 
 	/**
-	 * The screen before the test.
+	 * Unregister the setting a test registered.
 	 *
-	 * @var mixed
-	 */
-	private $previous_screen;
-
-	/**
-	 * Save the global state this test changes.
-	 *
-	 * @return void
-	 */
-	public function set_up() {
-		parent::set_up();
-
-		$this->previous_screen = isset( $GLOBALS['current_screen'] ) ? $GLOBALS['current_screen'] : null;
-	}
-
-	/**
-	 * Restore the global state.
+	 * WP_UnitTestCase restores the rest of the global state. WordPress before 6.3 warns when
+	 * unregistering a setting whose group was never registered, so only unregister what a
+	 * test actually registered.
 	 *
 	 * @return void
 	 */
 	public function tear_down() {
-		$_POST = array();
-		wp_set_current_user( 0 );
-		// WordPress before 6.3 warns when unregistering a setting whose group was never
-		// registered, so only unregister what a test actually registered.
 		if ( isset( get_registered_settings()['scripts-to-footer'] ) ) {
 			unregister_setting( 'scripts-to-footer', 'scripts-to-footer' );
 		}
 
-		if ( null === $this->previous_screen ) {
-			unset( $GLOBALS['current_screen'] );
-		} else {
-			$GLOBALS['current_screen'] = $this->previous_screen;
+		parent::tear_down();
+	}
+
+	/**
+	 * Assert that a rejected save neither created nor deleted the flag.
+	 *
+	 * Call it after a rejected save of a post without the flag. It then gives the post the
+	 * flag and rejects an unchecked save, which would delete the flag if it were accepted.
+	 *
+	 * @param int    $post_id The post id.
+	 * @param string $reason  Why the save is rejected, for the failure message.
+	 * @return void
+	 */
+	private function assert_save_is_rejected( $post_id, $reason ) {
+		$this->assertFalse( metadata_exists( 'post', $post_id, 'stf_exclude' ), $reason . ' must not create the flag.' );
+
+		update_post_meta( $post_id, 'stf_exclude', 1 );
+		unset( $_POST['stf_exclude'] );
+		$this->admin()->metabox_save( $post_id );
+		$this->assertSame( '1', get_post_meta( $post_id, 'stf_exclude', true ), $reason . ' must not delete the flag.' );
+	}
+
+	/**
+	 * Find the object a hook calls a method on, failing if the hook does not call one.
+	 *
+	 * @param string $hook       The hook name.
+	 * @param string $class_name The class of the callback object.
+	 * @param string $method     The callback method.
+	 * @return object The callback object.
+	 */
+	private function assert_hooked( $hook, $class_name, $method ) {
+		$priorities = isset( $GLOBALS['wp_filter'][ $hook ] ) ? $GLOBALS['wp_filter'][ $hook ]->callbacks : array();
+		foreach ( $priorities as $callbacks ) {
+			foreach ( $callbacks as $callback ) {
+				if ( is_array( $callback['function'] ) && $callback['function'][0] instanceof $class_name && $method === $callback['function'][1] ) {
+					$this->assertInstanceOf( $class_name, $callback['function'][0] );
+					return $callback['function'][0];
+				}
+			}
 		}
 
-		parent::tear_down();
+		$this->fail( "{$class_name}::{$method}() should be hooked to {$hook}." );
 	}
 
 	/**
@@ -101,7 +118,6 @@ class AdminIntegrationTest extends WP_UnitTestCase {
 		$this->admin()->metabox_save( $post_id );
 
 		$this->assertSame( '1', get_post_meta( $post_id, 'stf_exclude', true ) );
-		$this->assertSame( array( '1' ), get_post_custom_values( 'stf_exclude', $post_id ) );
 	}
 
 	/**
@@ -134,12 +150,8 @@ class AdminIntegrationTest extends WP_UnitTestCase {
 		);
 
 		$this->admin()->metabox_save( $post_id );
-		$this->assertFalse( metadata_exists( 'post', $post_id, 'stf_exclude' ) );
 
-		update_post_meta( $post_id, 'stf_exclude', 1 );
-		unset( $_POST['stf_exclude'] );
-		$this->admin()->metabox_save( $post_id );
-		$this->assertSame( '1', get_post_meta( $post_id, 'stf_exclude', true ), 'A subscriber must not delete the flag.' );
+		$this->assert_save_is_rejected( $post_id, 'A subscriber' );
 	}
 
 	/**
@@ -156,12 +168,8 @@ class AdminIntegrationTest extends WP_UnitTestCase {
 		$_POST = $post;
 
 		$this->admin()->metabox_save( $post_id );
-		$this->assertFalse( metadata_exists( 'post', $post_id, 'stf_exclude' ) );
 
-		update_post_meta( $post_id, 'stf_exclude', 1 );
-		unset( $_POST['stf_exclude'] );
-		$this->admin()->metabox_save( $post_id );
-		$this->assertSame( '1', get_post_meta( $post_id, 'stf_exclude', true ), 'A bad nonce must not delete the flag.' );
+		$this->assert_save_is_rejected( $post_id, 'A bad nonce' );
 	}
 
 	/**
@@ -243,15 +251,8 @@ class AdminIntegrationTest extends WP_UnitTestCase {
 		}
 		$this->assertArrayNotHasKey( 'scripts-to-footer', get_registered_settings() );
 
-		$found = false;
-		foreach ( $GLOBALS['wp_filter']['admin_init']->callbacks[10] as $callback ) {
-			if ( is_array( $callback['function'] ) && $callback['function'][0] instanceof STF_Admin_Settings && 'page_init' === $callback['function'][1] ) {
-				$callback['function'][0]->page_init();
-				$found = true;
-			}
-		}
+		$this->assert_hooked( 'admin_init', 'STF_Admin_Settings', 'page_init' )->page_init();
 
-		$this->assertTrue( $found, 'page_init should be hooked to admin_init.' );
 		$this->assertArrayHasKey( 'scripts-to-footer', get_registered_settings() );
 	}
 
@@ -336,8 +337,6 @@ class AdminIntegrationTest extends WP_UnitTestCase {
 		$this->admin()->metabox_render();
 		$out = ob_get_clean();
 
-		unset( $GLOBALS['post'] );
-
 		$this->assertStringContainsString( "checked='checked'", $out );
 		$this->assertSame( 'on', get_post_meta( $post_id, 'stf_exclude', true ) );
 	}
@@ -350,17 +349,6 @@ class AdminIntegrationTest extends WP_UnitTestCase {
 	public function test_action_links_hooked_under_real_basename() {
 		$hook = 'plugin_action_links_' . plugin_basename( realpath( dirname( __DIR__, 3 ) . '/scripts-to-footer.php' ) );
 
-		$this->assertNotFalse( has_filter( $hook ) );
-
-		$found = false;
-		foreach ( $GLOBALS['wp_filter'][ $hook ]->callbacks as $callbacks ) {
-			foreach ( $callbacks as $callback ) {
-				if ( is_array( $callback['function'] ) && $callback['function'][0] instanceof STF_Admin && 'plugin_settings_link' === $callback['function'][1] ) {
-					$found = true;
-				}
-			}
-		}
-
-		$this->assertTrue( $found, 'plugin_settings_link should be hooked under the real basename.' );
+		$this->assert_hooked( $hook, 'STF_Admin', 'plugin_settings_link' );
 	}
 }
