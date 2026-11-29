@@ -28,51 +28,6 @@ class ScriptsToFooterTest extends TestCase {
 	}
 
 	/**
-	 * Records calls to a write function.
-	 *
-	 * @param string $func Function name.
-	 * @param array  $calls    Reference receiving the argument lists.
-	 * @return void
-	 */
-	private function record( $func, array &$calls ) {
-		WP_Mock::userFunction(
-			$func,
-			array(
-				'return' => function ( ...$args ) use ( &$calls ) {
-					$calls[] = $args;
-					return true;
-				},
-			)
-		);
-	}
-
-	/**
-	 * Builds the plugin with the upgrade check driven by the given stored version.
-	 *
-	 * @param mixed $stored Stored stf_version, or false when unset.
-	 * @return array{0: Scripts_To_Footer, 1: array, 2: array} Plugin, update_option calls, get_option calls.
-	 */
-	private function build_admin( $stored ) {
-		$this->stub_constructor( true );
-		$updates = array();
-		$gets    = array();
-		$this->record( 'update_option', $updates );
-		WP_Mock::userFunction(
-			'get_option',
-			array(
-				'return' => function ( ...$args ) use ( &$gets, $stored ) {
-					$gets[] = $args;
-					return $stored;
-				},
-			)
-		);
-
-		$plugin = new Scripts_To_Footer();
-
-		return array( $plugin, $updates, $gets );
-	}
-
-	/**
 	 * Construction queues exactly the documented hooks.
 	 *
 	 * @covers Scripts_To_Footer::__construct
@@ -189,7 +144,10 @@ class ScriptsToFooterTest extends TestCase {
 	}
 
 	/**
-	 * Run() delegates to the loader, adding every hook to WordPress.
+	 * Run() delegates to the loader, adding every queued hook to WordPress.
+	 *
+	 * The queue itself is pinned by test_constructor_queues_exact_hooks(). WP_Mock fails on any
+	 * hook added without an expectation, so every queued hook is expected here.
 	 *
 	 * @covers Scripts_To_Footer::run
 	 *
@@ -201,23 +159,14 @@ class ScriptsToFooterTest extends TestCase {
 		$plugin = new Scripts_To_Footer();
 		$loader = $plugin->get_loader();
 
-		$by_hook = array();
-		foreach ( array_merge( $this->get_property( $loader, 'actions' ), $this->get_property( $loader, 'filters' ) ) as $h ) {
-			$by_hook[] = $h;
+		foreach ( $this->get_property( $loader, 'actions' ) as $hook ) {
+			WP_Mock::expectActionAdded( $hook['hook'], array( $hook['component'], $hook['callback'] ), $hook['priority'], $hook['accepted_args'] );
 		}
-
-		foreach ( $by_hook as $h ) {
-			$is_filter = in_array( $h['hook'], array( 'plugin_row_meta', 'stf_include' ), true ) || 0 === strpos( $h['hook'], 'plugin_action_links_' );
-			if ( $is_filter ) {
-				WP_Mock::expectFilterAdded( $h['hook'], array( $h['component'], $h['callback'] ), $h['priority'], $h['accepted_args'] );
-			} else {
-				WP_Mock::expectActionAdded( $h['hook'], array( $h['component'], $h['callback'] ), $h['priority'], $h['accepted_args'] );
-			}
+		foreach ( $this->get_property( $loader, 'filters' ) as $hook ) {
+			WP_Mock::expectFilterAdded( $hook['hook'], array( $hook['component'], $hook['callback'] ), $hook['priority'], $hook['accepted_args'] );
 		}
 
 		$plugin->run();
-
-		$this->assertCount( 10, $by_hook );
 	}
 
 	/**
@@ -262,10 +211,11 @@ class ScriptsToFooterTest extends TestCase {
 	 * @return void
 	 */
 	public function test_upgrade_check_first_install_saves_version_only() {
-		list( , $updates, $gets ) = $this->build_admin( false );
+		$this->stub_constructor( true );
+		$this->expect_function_strict( 'get_option', array( 'stf_version', false ), false );
+		$this->expect_function_strict( 'update_option', array( 'stf_version', STF_VERSION, false ), true );
 
-		$this->assertSame( array( array( 'stf_version', false ) ), $gets );
-		$this->assertSame( array( array( 'stf_version', STF_VERSION, false ) ), $updates );
+		new Scripts_To_Footer();
 	}
 
 	/**
@@ -276,14 +226,18 @@ class ScriptsToFooterTest extends TestCase {
 	 * @return void
 	 */
 	public function test_upgrade_check_older_version_records_previous() {
-		list( , $updates ) = $this->build_admin( '0.6.0' );
+		$this->stub_constructor( true );
+		$this->expect_function_strict( 'get_option', array( 'stf_version', false ), '0.6.0' );
+		$updates = $this->record_calls( 'update_option' );
+
+		new Scripts_To_Footer();
 
 		$this->assertSame(
 			array(
 				array( 'stf_previous_version', '0.6.0', false ),
 				array( 'stf_version', STF_VERSION, false ),
 			),
-			$updates
+			$updates->getArrayCopy()
 		);
 	}
 
@@ -295,9 +249,10 @@ class ScriptsToFooterTest extends TestCase {
 	 * @return void
 	 */
 	public function test_upgrade_check_same_version_writes_nothing() {
-		list( , $updates, $gets ) = $this->build_admin( STF_VERSION );
+		$this->stub_constructor( true );
+		$this->expect_function_strict( 'get_option', array( 'stf_version', false ), STF_VERSION );
+		WP_Mock::userFunction( 'update_option', array( 'times' => 0 ) );
 
-		$this->assertSame( array(), $updates );
-		$this->assertSame( array( array( 'stf_version', false ) ), $gets );
+		new Scripts_To_Footer();
 	}
 }
