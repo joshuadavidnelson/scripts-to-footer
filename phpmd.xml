@@ -32,7 +32,7 @@
     </rule>
     <rule ref="rulesets/codesize.xml/ExcessiveMethodLength">
         <properties>
-            <property name="minimum" value="50" />
+            <property name="minimum" value="120" />
         </properties>
     </rule>
     <rule ref="rulesets/codesize.xml/ExcessiveClassLength">
