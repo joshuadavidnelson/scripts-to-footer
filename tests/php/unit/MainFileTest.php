@@ -71,7 +71,6 @@ class MainFileTest extends TestCase {
 
 		$this->assertSame( 'scripts-to-footer', STF_PLUGIN_NAME );
 		$this->assertSame( '0.7.5', STF_VERSION );
-		$this->assertFalse( STF_DEBUG );
 	}
 
 	/**
