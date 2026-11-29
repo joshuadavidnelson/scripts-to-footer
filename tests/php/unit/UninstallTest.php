@@ -32,7 +32,7 @@ class UninstallTest extends TestCase {
 	private $calls = array();
 
 	/**
-	 * Resets the call record and marks esc_html__() output as HTML(text).
+	 * Resets the call record and marks esc_html__() output as HTML(text|domain).
 	 *
 	 * @return void
 	 */
@@ -41,14 +41,7 @@ class UninstallTest extends TestCase {
 
 		$this->calls = array();
 
-		WP_Mock::userFunction(
-			'esc_html__',
-			array(
-				'return' => function ( $text, $domain ) {
-					return 'HTML(' . $text . '|' . $domain . ')';
-				},
-			)
-		);
+		$this->stub_marked( 'esc_html__', 'HTML' );
 	}
 
 	/**
@@ -57,16 +50,40 @@ class UninstallTest extends TestCase {
 	 * @return void
 	 */
 	private function stub_recorders() {
-		$record = function ( $name ) {
-			return function ( ...$args ) use ( $name ) {
-				$this->calls[] = array_merge( array( $name ), $args );
-			};
-		};
+		foreach ( array( 'delete_option', 'delete_post_meta_by_key', 'switch_to_blog', 'restore_current_blog' ) as $name ) {
+			WP_Mock::userFunction(
+				$name,
+				array(
+					'return' => function ( ...$args ) use ( $name ) {
+						$this->calls[] = array_merge( array( $name ), $args );
+					},
+				)
+			);
+		}
+	}
 
-		WP_Mock::userFunction( 'delete_option', array( 'return' => $record( 'delete_option' ) ) );
-		WP_Mock::userFunction( 'delete_post_meta_by_key', array( 'return' => $record( 'delete_post_meta_by_key' ) ) );
-		WP_Mock::userFunction( 'switch_to_blog', array( 'return' => $record( 'switch_to_blog' ) ) );
-		WP_Mock::userFunction( 'restore_current_blog', array( 'return' => $record( 'restore_current_blog' ) ) );
+	/**
+	 * Arranges a logged-in user who may install plugins.
+	 *
+	 * @return void
+	 */
+	private function arrange_authorised_admin() {
+		WP_Mock::userFunction( 'is_user_logged_in' )->once()->andReturn( true );
+		$this->expect_function_strict( 'current_user_can', array( 'install_plugins' ), true );
+	}
+
+	/**
+	 * The calls that clean up one site, in order.
+	 *
+	 * @return array
+	 */
+	private function expected_cleanup_calls() {
+		return array(
+			array( 'delete_option', 'scripts-to-footer' ),
+			array( 'delete_option', 'stf_version' ),
+			array( 'delete_option', 'stf_previous_version' ),
+			array( 'delete_post_meta_by_key', 'stf_exclude' ),
+		);
 	}
 
 	/**
@@ -79,60 +96,43 @@ class UninstallTest extends TestCase {
 	}
 
 	/**
-	 * Anonymous users are stopped before anything is deleted.
+	 * Provides the login and capability answers that stop the uninstall, and the message.
 	 *
-	 * @return void
+	 * A null capability means current_user_can() is never reached.
+	 *
+	 * @return array
 	 */
-	public function test_not_logged_in_dies() {
-		$this->stub_recorders();
-		WP_Mock::userFunction( 'is_user_logged_in' )->once()->andReturn( false );
-
-		$this->expectException( STF_Test_Wp_Die_Exception::class );
-		$this->expectExceptionMessage( 'HTML(You must be logged in to run this script.|scripts-to-footerphp)' );
-
-		try {
-			$this->run_uninstall();
-		} finally {
-			$this->assertSame( array(), $this->calls );
-		}
+	public function provide_stopped_users() {
+		return array(
+			'not logged in'      => array( false, null, 'HTML(You must be logged in to run this script.|scripts-to-footerphp)' ),
+			'missing capability' => array( true, false, 'HTML(You do not have permission to run this script.|scripts-to-footerphp)' ),
+		);
 	}
 
 	/**
-	 * Users without install_plugins are stopped before anything is deleted.
+	 * Anonymous users and users without install_plugins are stopped before anything is deleted.
 	 *
+	 * @dataProvider provide_stopped_users
+	 *
+	 * @param bool      $logged_in Whether the user is logged in.
+	 * @param bool|null $can       Whether the user may install plugins, or null if never asked.
+	 * @param string    $message   The expected wp_die() message.
 	 * @return void
 	 */
-	public function test_missing_capability_dies() {
+	public function test_stopped_user_dies_before_deleting( $logged_in, $can, $message ) {
 		$this->stub_recorders();
-		WP_Mock::userFunction( 'is_user_logged_in' )->once()->andReturn( true );
-		$this->expect_function_strict( 'current_user_can', array( 'install_plugins' ), false );
+		WP_Mock::userFunction( 'is_user_logged_in' )->once()->andReturn( $logged_in );
+		$this->expect_function_strict( 'current_user_can', array( 'install_plugins' ), (bool) $can, null === $can ? 0 : 1 );
 
 		try {
 			$this->run_uninstall();
 			$this->fail( 'wp_die() should have been called.' );
 		} catch ( STF_Test_Wp_Die_Exception $e ) {
-			$this->assertSame( 'HTML(You do not have permission to run this script.|scripts-to-footerphp)', $e->getMessage() );
+			$this->assertSame( $message, $e->getMessage() );
 			$this->assertSame( 'HTML(Scripts To Footer|scripts-to-footerphp)', $e->title );
 			$this->assertSame( array( 'back_link' => true ), $e->args );
 		} finally {
 			$this->assertSame( array(), $this->calls );
-		}
-	}
-
-	/**
-	 * The wp_die arguments carry the title and back link.
-	 *
-	 * @return void
-	 */
-	public function test_die_passes_title_and_back_link() {
-		WP_Mock::userFunction( 'is_user_logged_in' )->once()->andReturn( false );
-
-		try {
-			$this->run_uninstall();
-			$this->fail( 'wp_die() should have been called.' );
-		} catch ( STF_Test_Wp_Die_Exception $e ) {
-			$this->assertSame( 'HTML(Scripts To Footer|scripts-to-footerphp)', $e->title );
-			$this->assertSame( array( 'back_link' => true ), $e->args );
 		}
 	}
 
@@ -143,21 +143,12 @@ class UninstallTest extends TestCase {
 	 */
 	public function test_single_site_deletes_options_and_meta() {
 		$this->stub_recorders();
-		WP_Mock::userFunction( 'is_user_logged_in' )->once()->andReturn( true );
-		$this->expect_function_strict( 'current_user_can', array( 'install_plugins' ), true );
+		$this->arrange_authorised_admin();
 		WP_Mock::userFunction( 'is_multisite' )->once()->andReturn( false );
 
 		$this->run_uninstall();
 
-		$this->assertSame(
-			array(
-				array( 'delete_option', 'scripts-to-footer' ),
-				array( 'delete_option', 'stf_version' ),
-				array( 'delete_option', 'stf_previous_version' ),
-				array( 'delete_post_meta_by_key', 'stf_exclude' ),
-			),
-			$this->calls
-		);
+		$this->assertSame( $this->expected_cleanup_calls(), $this->calls );
 	}
 
 	/**
@@ -167,8 +158,7 @@ class UninstallTest extends TestCase {
 	 */
 	public function test_multisite_deletes_per_site() {
 		$this->stub_recorders();
-		WP_Mock::userFunction( 'is_user_logged_in' )->once()->andReturn( true );
-		$this->expect_function_strict( 'current_user_can', array( 'install_plugins' ), true );
+		$this->arrange_authorised_admin();
 		WP_Mock::userFunction( 'is_multisite' )->once()->andReturn( true );
 
 		$this->expect_get_sites( array( 3, 7 ) );
@@ -176,19 +166,12 @@ class UninstallTest extends TestCase {
 		$this->run_uninstall();
 
 		$this->assertSame(
-			array(
-				array( 'switch_to_blog', 3 ),
-				array( 'delete_option', 'scripts-to-footer' ),
-				array( 'delete_option', 'stf_version' ),
-				array( 'delete_option', 'stf_previous_version' ),
-				array( 'delete_post_meta_by_key', 'stf_exclude' ),
-				array( 'restore_current_blog' ),
-				array( 'switch_to_blog', 7 ),
-				array( 'delete_option', 'scripts-to-footer' ),
-				array( 'delete_option', 'stf_version' ),
-				array( 'delete_option', 'stf_previous_version' ),
-				array( 'delete_post_meta_by_key', 'stf_exclude' ),
-				array( 'restore_current_blog' ),
+			array_merge(
+				array( array( 'switch_to_blog', 3 ) ),
+				$this->expected_cleanup_calls(),
+				array( array( 'restore_current_blog' ), array( 'switch_to_blog', 7 ) ),
+				$this->expected_cleanup_calls(),
+				array( array( 'restore_current_blog' ) )
 			),
 			$this->calls
 		);
@@ -201,8 +184,7 @@ class UninstallTest extends TestCase {
 	 */
 	public function test_multisite_without_sites_does_nothing() {
 		$this->stub_recorders();
-		WP_Mock::userFunction( 'is_user_logged_in' )->once()->andReturn( true );
-		$this->expect_function_strict( 'current_user_can', array( 'install_plugins' ), true );
+		$this->arrange_authorised_admin();
 		WP_Mock::userFunction( 'is_multisite' )->once()->andReturn( true );
 
 		$this->expect_get_sites( array() );
