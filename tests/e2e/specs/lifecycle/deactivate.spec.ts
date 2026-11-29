@@ -2,7 +2,7 @@
  * Deactivating the plugin must hand every script back to <head>, and
  * reactivating it must move them to the footer again.
  */
-import { test, expect } from '@wordpress/e2e-test-utils-playwright';
+import { test, expect } from '../../config/test';
 
 /**
  * Internal dependencies

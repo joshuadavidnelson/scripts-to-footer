@@ -2,7 +2,7 @@
  * The plugin under a block (full site editing) theme. The theme is switched
  * in `beforeAll` and always restored in `afterAll`.
  */
-import { test } from '@wordpress/e2e-test-utils-playwright';
+import { test } from '../../config/test';
 
 /**
  * Internal dependencies

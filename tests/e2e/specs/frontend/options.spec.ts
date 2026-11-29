@@ -2,7 +2,7 @@
  * Each `stf_exclude_{type}` setting leaves exactly its own view in the head,
  * and the jQuery setting keeps jQuery (only) in the head.
  */
-import { test, expect } from '@wordpress/e2e-test-utils-playwright';
+import { test, expect } from '../../config/test';
 
 /**
  * Internal dependencies

@@ -2,7 +2,7 @@
  * Settings → Scripts to Footer: each exclusion checkbox must persist through
  * a real form save and flip exactly the front-end view it names.
  */
-import { test, expect } from '@wordpress/e2e-test-utils-playwright';
+import { test, expect } from '../../config/test';
 import type { RequestUtils } from '@wordpress/e2e-test-utils-playwright';
 import type { Page } from '@playwright/test';
 

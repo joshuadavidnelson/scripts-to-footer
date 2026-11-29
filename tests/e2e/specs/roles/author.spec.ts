@@ -1,7 +1,8 @@
 /**
  * Author role: the meta box works on their own posts only; no settings page.
  */
-import { test, expect, RequestUtils } from '@wordpress/e2e-test-utils-playwright';
+import { RequestUtils } from '@wordpress/e2e-test-utils-playwright';
+import { test, expect } from '../../config/test';
 
 /**
  * Internal dependencies

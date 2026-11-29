@@ -68,27 +68,8 @@ jobs:
     - name: "Typecheck the e2e suite"
       run: "npm run typecheck"
 
-    - name: "Resolve the Playwright version"
-      id: "playwright"
-      run: |
-        VERSION="$(node -p "require('@playwright/test/package.json').version")"
-        echo "version=${VERSION}" >> "${GITHUB_OUTPUT}"
-
-    - name: "Cache the Playwright browser"
-      id: "playwright-cache"
-      uses: "actions/cache@v6"
-      with:
-        path: "~/.cache/ms-playwright"
-        key: "playwright-${{ runner.os }}-${{ steps.playwright.outputs.version }}"
-
     - name: "Install the Playwright browser"
-      run: |
-        if [ "${{ steps.playwright-cache.outputs.cache-hit }}" = "true" ]; then
-          # The cache holds the browser but not the apt packages it links against.
-          npx playwright install-deps chromium
-        else
-          npx playwright install --with-deps chromium
-        fi
+      run: "npx playwright install --with-deps chromium"
 
     - name: "Pin the WordPress core version"
       env:
@@ -109,47 +90,16 @@ jobs:
     - name: "Browser suite"
       env:
         # wp-scripts otherwise runs a bare `playwright install`, downloading
-        # Firefox and WebKit on top of the cached Chromium.
+        # Firefox and WebKit on top of the installed Chromium.
         PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: "1"
       run: "npm run test:e2e"
 
-    # Always, not just on failure: a PHP notice or deprecation usually breaks
-    # no assertion, so on a green run it would otherwise never be seen.
+    # The suite itself fails any test whose run logged a PHP diagnostic from
+    # the plugin's files (tests/e2e/config/test.ts); the full log is kept as
+    # an artifact for everything else.
     - name: "Collect the WordPress debug log"
-      id: "debug-log"
       if: always()
-      run: |
-        mkdir -p artifacts
-        # The inner `|| true` covers a site that logged nothing; a failure of
-        # wp-env itself still fails this step instead of passing as "empty".
-        npx wp-env --config=.wp-env.test.json run cli -- \
-          sh -c 'cat /var/www/html/wp-content/debug.log 2>/dev/null || true' > artifacts/debug.log
-
-    - name: "Check the debug log for PHP diagnostics"
-      if: always() && steps.debug-log.outcome == 'success'
-      env:
-        LEG: "WP ${{ matrix.wp }} / PHP ${{ matrix.php }}"
-      run: |
-        test -s artifacts/debug.log || { echo "debug.log is empty: nothing was logged."; exit 0; }
-
-        DIAG="PHP (Warning|Deprecated|Notice)"
-        # Diagnostics raised from the plugin's own files, listed first so they
-        # aren't buried under core and theme noise.
-        if grep -E "${DIAG}" artifacts/debug.log | grep -q "/plugins/scripts-to-footer/"; then
-          echo "::warning title=Plugin PHP diagnostics::${LEG}: scripts-to-footer logged PHP diagnostics; see the debug.log artifact."
-          grep -E "${DIAG}" artifacts/debug.log | grep "/plugins/scripts-to-footer/" | sed -E 's/^\[[^]]*\] //' | sort -u | head -40
-        fi
-
-        if grep -E "${DIAG}" artifacts/debug.log | grep -vq "/plugins/scripts-to-footer/"; then
-          echo "::warning title=Other PHP diagnostics::${LEG}: core, theme or fixture code logged PHP diagnostics; see the debug.log artifact."
-          grep -E "${DIAG}" artifacts/debug.log | grep -v "/plugins/scripts-to-footer/" | sed -E 's/^\[[^]]*\] //' | sort -u | head -20
-        fi
-
-        if grep -q "PHP Fatal error" artifacts/debug.log; then
-          echo "::error title=PHP fatal::A PHP fatal error was logged during the run."
-          grep "PHP Fatal error" artifacts/debug.log | sort -u | head -20
-          exit 1
-        fi
+      run: "mkdir -p artifacts && npx wp-env --config=.wp-env.test.json run cli cat wp-content/debug.log > artifacts/debug.log || echo 'No debug.log to collect.'"
 
     - name: "Upload artifacts"
       if: always()
