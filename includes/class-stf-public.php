@@ -24,24 +24,6 @@ if ( ! defined( 'ABSPATH' ) ) {
 class STF_Public {
 
 	/**
-	 * The ID of this plugin.
-	 *
-	 * @since  0.7.0
-	 * @access private
-	 * @var    string $plugin_name The ID of this plugin.
-	 */
-	private $plugin_name;
-
-	/**
-	 * The version of this plugin.
-	 *
-	 * @since  0.7.0
-	 * @access private
-	 * @var    string $version The current version of this plugin.
-	 */
-	private $version;
-
-	/**
 	 * The functions class contains helper functions.
 	 *
 	 * @since 0.7.0
@@ -63,15 +45,11 @@ class STF_Public {
 	 * Initialize the class and set its properties.
 	 *
 	 * @since  0.7.0
-	 * @param string             $plugin_name The name of the plugin.
-	 * @param string             $version     The version of this plugin.
 	 * @param STF_Functions|null $functions Optional shared helper instance; a new one is created when omitted.
 	 */
-	public function __construct( $plugin_name, $version, $functions = null ) {
+	public function __construct( $functions = null ) {
 
-		$this->plugin_name = $plugin_name;
-		$this->version     = $version;
-		$this->functions   = $functions instanceof STF_Functions ? $functions : new STF_Functions();
+		$this->functions = $functions instanceof STF_Functions ? $functions : new STF_Functions();
 	}
 
 	/**

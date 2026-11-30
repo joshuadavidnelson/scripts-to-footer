@@ -38,7 +38,7 @@ class AdminTest extends TestCase {
 	 * @return STF_Admin
 	 */
 	private function admin( $plugin_file = 'scripts-to-footer/scripts-to-footer.php' ) {
-		return new STF_Admin( 'scripts-to-footer', STF_VERSION, $plugin_file );
+		return new STF_Admin( $plugin_file );
 	}
 
 	/**
@@ -124,7 +124,7 @@ class AdminTest extends TestCase {
 	public function test_plugin_links_compare_the_row_strictly() {
 		WP_Mock::userFunction( 'current_user_can', array( 'return' => true ) );
 
-		$admin = new STF_Admin( 'scripts-to-footer', STF_VERSION, null );
+		$admin = new STF_Admin( null );
 
 		$this->assertSame( array( 'x' ), $admin->plugin_links( array( 'x' ), '' ) );
 	}
@@ -178,7 +178,7 @@ class AdminTest extends TestCase {
 		WP_Mock::userFunction( 'current_user_can', array( 'return' => true ) );
 		$this->expect_function_strict( 'plugin_basename', array( STF_DIR . '/scripts-to-footer.php' ), 'scripts-to-footerphp/scripts-to-footer.php' );
 
-		$admin = new STF_Admin( 'scripts-to-footer', STF_VERSION );
+		$admin = new STF_Admin();
 
 		$this->assertSame( $this->expected_links(), $admin->plugin_links( array( 'x' ), 'scripts-to-footerphp/scripts-to-footer.php' ) );
 	}
@@ -196,7 +196,7 @@ class AdminTest extends TestCase {
 		WP_Mock::userFunction( 'current_user_can', array( 'return' => true ) );
 		WP_Mock::userFunction( 'plugin_basename', array( 'times' => 0 ) );
 
-		$admin = new STF_Admin( 'scripts-to-footer', STF_VERSION, null );
+		$admin = new STF_Admin( null );
 
 		$this->assertSame( array( 'x' ), $admin->plugin_links( array( 'x' ), 'scripts-to-footer/scripts-to-footer.php' ) );
 	}
@@ -239,7 +239,7 @@ class AdminTest extends TestCase {
 			)
 		);
 
-		$admin = new STF_Admin( 'scripts-to-footer', STF_VERSION, $plugin_file );
+		$admin = new STF_Admin( $plugin_file );
 
 		$this->assertSame( array( 'x' ), $admin->plugin_links( array( 'x' ), $file ) );
 	}
@@ -613,7 +613,7 @@ class AdminTest extends TestCase {
 		$functions = Mockery::mock( STF_Functions::class );
 		$functions->shouldReceive( 'post_type_supported' )->once()->with( 'secret' )->andReturn( true );
 
-		$admin = new STF_Admin( 'scripts-to-footer', STF_VERSION, '', $functions );
+		$admin = new STF_Admin( '', $functions );
 		WP_Mock::userFunction( 'get_post_type', array( 'return' => 'secret' ) );
 		$this->expect_add_meta_box( $admin, 'secret' );
 

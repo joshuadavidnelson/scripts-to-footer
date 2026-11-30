@@ -37,7 +37,7 @@ class PublicTest extends TestCase {
 	 * @return STF_Public
 	 */
 	private function make_public() {
-		return new STF_Public( 'scripts-to-footer', '1.2.3' );
+		return new STF_Public();
 	}
 
 	/**
@@ -881,7 +881,7 @@ class PublicTest extends TestCase {
 		$this->stub_options( array() );
 		$this->stub_filter_strict( 'stf_secret_archive', true, 'from-injected' );
 
-		$public = new STF_Public( 'scripts-to-footer', '1.2.3', $functions );
+		$public = new STF_Public( $functions );
 
 		$this->assertSame( 'from-injected', $public->stf_includes() );
 	}

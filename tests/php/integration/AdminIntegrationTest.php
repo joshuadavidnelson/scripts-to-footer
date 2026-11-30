@@ -88,7 +88,7 @@ class AdminIntegrationTest extends WP_UnitTestCase {
 	 * @return STF_Admin
 	 */
 	private function admin() {
-		return new STF_Admin( STF_PLUGIN_NAME, STF_VERSION );
+		return new STF_Admin();
 	}
 
 	/**
