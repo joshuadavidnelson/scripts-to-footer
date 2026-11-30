@@ -59,11 +59,15 @@ class ScriptsToFooterIntegrationTest extends WP_UnitTestCase {
 	 * Remove the fixtures the base class does not reset.
 	 *
 	 * Hooks (including the core wp_head callbacks the plugin removes) and the current user are
-	 * restored by WP_UnitTestCase. The global $wp_scripts is rebuilt in set_up().
+	 * restored by WP_UnitTestCase. The global $wp_scripts is rebuilt in set_up(). The settings
+	 * page test registers the plugin setting, which the base class does not unregister.
 	 *
 	 * @return void
 	 */
 	public function tear_down() {
+		if ( isset( get_registered_settings()['scripts-to-footer'] ) ) {
+			unregister_setting( 'scripts-to-footer', 'scripts-to-footer' );
+		}
 		unregister_post_type( 'stf_book' );
 		unregister_post_type( 'stf_note' );
 		unregister_taxonomy( 'stf_genre' );
@@ -119,6 +123,20 @@ class ScriptsToFooterIntegrationTest extends WP_UnitTestCase {
 	}
 
 	/**
+	 * Store settings the way the settings page does, through the sanitize callback.
+	 *
+	 * The filter is added directly, as register_setting() does, so the stored keys must
+	 * pass the same allowlist a real save does.
+	 *
+	 * @param array $settings The settings as posted.
+	 * @return void
+	 */
+	private function save_settings( array $settings ) {
+		add_filter( 'sanitize_option_scripts-to-footer', array( new STF_Admin_Settings(), 'sanitize' ) );
+		update_option( 'scripts-to-footer', $settings );
+	}
+
+	/**
 	 * Count the script tags printed for a handle.
 	 *
 	 * @param string $handle The script handle.
@@ -140,13 +158,13 @@ class ScriptsToFooterIntegrationTest extends WP_UnitTestCase {
 	}
 
 	/**
-	 * Run the enqueue, head and footer actions and return what they print.
+	 * Run the head and footer actions and return what they print.
+	 *
+	 * Mirrors a real request: wp_head triggers wp_enqueue_scripts through core's own callback.
 	 *
 	 * @return array{head: string, footer: string}
 	 */
 	private function render_page() {
-		do_action( 'wp_enqueue_scripts' );
-
 		ob_start();
 		do_action( 'wp_head' );
 		$head = ob_get_clean();
@@ -168,7 +186,7 @@ class ScriptsToFooterIntegrationTest extends WP_UnitTestCase {
 	 * @param array  $page   The rendered page from render_page().
 	 * @return void
 	 */
-	private function assertMovedToFooter( $needle, $page ) {
+	private function assert_only_in_footer( $needle, $page ) {
 		$this->assertStringNotContainsString( $needle, $page['head'], 'Script should not print in the head.' );
 		$this->assertSame( 1, substr_count( $page['footer'], $needle ), 'Script should print once in the footer.' );
 	}
@@ -180,7 +198,7 @@ class ScriptsToFooterIntegrationTest extends WP_UnitTestCase {
 	 * @param array  $page   The rendered page from render_page().
 	 * @return void
 	 */
-	private function assertKeptInHead( $needle, $page ) {
+	private function assert_only_in_head( $needle, $page ) {
 		$this->assertSame( 1, substr_count( $page['head'], $needle ), 'Script should print once in the head.' );
 		$this->assertStringNotContainsString( $needle, $page['footer'], 'Script should not print in the footer.' );
 	}
@@ -237,10 +255,6 @@ class ScriptsToFooterIntegrationTest extends WP_UnitTestCase {
 			},
 		);
 
-		if ( ! isset( $routes[ $scenario ] ) ) {
-			$this->fail( 'Unknown scenario: ' . $scenario );
-		}
-
 		$this->go_to( $routes[ $scenario ]() );
 	}
 
@@ -289,7 +303,7 @@ class ScriptsToFooterIntegrationTest extends WP_UnitTestCase {
 		$this->go_to( get_permalink( $post_id ) );
 		$this->enqueue_test_script();
 
-		$this->assertMovedToFooter( self::SCRIPT_SRC, $this->render_page() );
+		$this->assert_only_in_footer( self::SCRIPT_SRC, $this->render_page() );
 	}
 
 	/**
@@ -299,8 +313,8 @@ class ScriptsToFooterIntegrationTest extends WP_UnitTestCase {
 	 */
 	public static function provide_exclude_meta() {
 		return array(
-			'boolean style 1' => array( '1' ),
-			'legacy on'       => array( 'on' ),
+			'current format' => array( '1' ),
+			'legacy on'      => array( 'on' ),
 		);
 	}
 
@@ -318,7 +332,7 @@ class ScriptsToFooterIntegrationTest extends WP_UnitTestCase {
 		$this->go_to( get_permalink( $post_id ) );
 		$this->enqueue_test_script();
 
-		$this->assertKeptInHead( self::SCRIPT_SRC, $this->render_page() );
+		$this->assert_only_in_head( self::SCRIPT_SRC, $this->render_page() );
 	}
 
 	/**
@@ -332,7 +346,7 @@ class ScriptsToFooterIntegrationTest extends WP_UnitTestCase {
 		$this->go_to( get_permalink( $post_id ) );
 		$this->enqueue_test_script();
 
-		$this->assertMovedToFooter( self::SCRIPT_SRC, $this->render_page() );
+		$this->assert_only_in_footer( self::SCRIPT_SRC, $this->render_page() );
 	}
 
 	/**
@@ -346,7 +360,7 @@ class ScriptsToFooterIntegrationTest extends WP_UnitTestCase {
 		$this->assertTrue( is_singular( 'stf_note' ) );
 		$this->enqueue_test_script();
 
-		$this->assertKeptInHead( self::SCRIPT_SRC, $this->render_page() );
+		$this->assert_only_in_head( self::SCRIPT_SRC, $this->render_page() );
 	}
 
 	/**
@@ -361,7 +375,7 @@ class ScriptsToFooterIntegrationTest extends WP_UnitTestCase {
 		$this->go_to_scenario( $scenario );
 		$this->enqueue_test_script();
 
-		$this->assertMovedToFooter( self::SCRIPT_SRC, $this->render_page() );
+		$this->assert_only_in_footer( self::SCRIPT_SRC, $this->render_page() );
 	}
 
 	/**
@@ -373,11 +387,11 @@ class ScriptsToFooterIntegrationTest extends WP_UnitTestCase {
 	 * @return void
 	 */
 	public function test_page_type_setting_keeps_script_in_head( $scenario ) {
-		update_option( 'scripts-to-footer', array( "stf_exclude_{$scenario}" => '1' ) );
+		$this->save_settings( array( "stf_exclude_{$scenario}" => '1' ) );
 		$this->go_to_scenario( $scenario );
 		$this->enqueue_test_script();
 
-		$this->assertKeptInHead( self::SCRIPT_SRC, $this->render_page() );
+		$this->assert_only_in_head( self::SCRIPT_SRC, $this->render_page() );
 	}
 
 	/**
@@ -386,11 +400,67 @@ class ScriptsToFooterIntegrationTest extends WP_UnitTestCase {
 	 * @return void
 	 */
 	public function test_unrelated_page_type_setting_is_ignored() {
-		update_option( 'scripts-to-footer', array( 'stf_exclude_search' => '1' ) );
+		$this->save_settings( array( 'stf_exclude_search' => '1' ) );
 		$this->go_to_scenario( 'home' );
 		$this->enqueue_test_script();
 
-		$this->assertMovedToFooter( self::SCRIPT_SRC, $this->render_page() );
+		$this->assert_only_in_footer( self::SCRIPT_SRC, $this->render_page() );
+	}
+
+	/**
+	 * The settings page offers a checkbox for the key the front end reads for each page type.
+	 *
+	 * @dataProvider provide_page_types
+	 *
+	 * @param string $scenario The page type scenario.
+	 * @return void
+	 */
+	public function test_settings_page_offers_a_checkbox_for_each_page_type( $scenario ) {
+		$settings = new STF_Admin_Settings();
+		$settings->page_init();
+
+		ob_start();
+		$settings->create_admin_page();
+		$page = ob_get_clean();
+
+		$this->assertStringContainsString( 'name="scripts-to-footer[stf_exclude_' . $scenario . ']"', $page );
+	}
+
+	/**
+	 * Navigate to the posts page of a site with a static front page.
+	 *
+	 * @return void
+	 */
+	private function go_to_posts_page() {
+		$posts_page = self::factory()->post->create( array( 'post_type' => 'page' ) );
+		update_option( 'show_on_front', 'page' );
+		update_option( 'page_for_posts', $posts_page );
+		$this->go_to( get_permalink( $posts_page ) );
+	}
+
+	/**
+	 * The posts page counts as the blog page, so its script moves to the footer by default.
+	 *
+	 * @return void
+	 */
+	public function test_posts_page_moves_script_to_footer() {
+		$this->go_to_posts_page();
+		$this->enqueue_test_script();
+
+		$this->assert_only_in_footer( self::SCRIPT_SRC, $this->render_page() );
+	}
+
+	/**
+	 * The posts page honours the Blog Page setting.
+	 *
+	 * @return void
+	 */
+	public function test_posts_page_honours_the_home_setting() {
+		$this->save_settings( array( 'stf_exclude_home' => '1' ) );
+		$this->go_to_posts_page();
+		$this->enqueue_test_script();
+
+		$this->assert_only_in_head( self::SCRIPT_SRC, $this->render_page() );
 	}
 
 	/**
@@ -409,8 +479,8 @@ class ScriptsToFooterIntegrationTest extends WP_UnitTestCase {
 
 		$page = $this->render_page();
 
-		$this->assertKeptInHead( self::SCRIPT_SRC, $page );
-		$this->assertKeptInHead( self::DEPENDENCY_SRC, $page );
+		$this->assert_only_in_head( self::SCRIPT_SRC, $page );
+		$this->assert_only_in_head( self::DEPENDENCY_SRC, $page );
 		$this->assertLessThan(
 			strpos( $page['head'], self::SCRIPT_SRC ),
 			strpos( $page['head'], self::DEPENDENCY_SRC ),
@@ -433,8 +503,8 @@ class ScriptsToFooterIntegrationTest extends WP_UnitTestCase {
 
 		$page = $this->render_page();
 
-		$this->assertKeptInHead( self::SCRIPT_SRC, $page );
-		$this->assertMovedToFooter( self::DEPENDENCY_SRC, $page );
+		$this->assert_only_in_head( self::SCRIPT_SRC, $page );
+		$this->assert_only_in_footer( self::DEPENDENCY_SRC, $page );
 	}
 
 	/**
@@ -455,25 +525,44 @@ class ScriptsToFooterIntegrationTest extends WP_UnitTestCase {
 	}
 
 	/**
+	 * Localized data and inline code move to the footer with their script.
+	 *
+	 * @return void
+	 */
+	public function test_script_data_moves_to_footer_with_its_script() {
+		$this->go_to( get_permalink( self::factory()->post->create() ) );
+		$this->enqueue_test_script();
+		wp_localize_script( 'stf-test', 'stfData', array( 'key' => 'value' ) );
+		wp_add_inline_script( 'stf-test', 'window.stfInline = true;' );
+
+		$page = $this->render_page();
+
+		$this->assert_only_in_footer( 'var stfData', $page );
+		$this->assert_only_in_footer( 'window.stfInline = true;', $page );
+	}
+
+	/**
 	 * The jQuery option keeps jQuery and its dependencies in the head.
 	 *
 	 * @return void
 	 */
 	public function test_jquery_header_option_keeps_jquery_in_head() {
-		update_option( 'scripts-to-footer', array( 'stf_jquery_header' => '1' ) );
+		$this->save_settings( array( 'stf_jquery_header' => '1' ) );
 		$post_id = self::factory()->post->create();
 		$this->go_to( get_permalink( $post_id ) );
 		wp_enqueue_script( 'jquery' );
 		$this->enqueue_test_script();
 
-		$page = $this->render_page();
+		$page        = $this->render_page();
+		$jquery_deps = wp_scripts()->registered['jquery']->deps;
 
-		foreach ( array( 'jquery-core', 'jquery-migrate' ) as $handle ) {
+		$this->assertNotEmpty( $jquery_deps );
+		foreach ( $jquery_deps as $handle ) {
 			$this->assertSame( 1, $this->script_tag_count( $handle, $page['head'] ), $handle . ' should print once in the head.' );
 			$this->assertSame( 0, $this->script_tag_count( $handle, $page['footer'] ), $handle . ' should not print in the footer.' );
 		}
 
-		$this->assertMovedToFooter( self::SCRIPT_SRC, $page );
+		$this->assert_only_in_footer( self::SCRIPT_SRC, $page );
 	}
 
 	/**
@@ -486,9 +575,11 @@ class ScriptsToFooterIntegrationTest extends WP_UnitTestCase {
 		$this->go_to( get_permalink( $post_id ) );
 		wp_enqueue_script( 'jquery' );
 
-		$page = $this->render_page();
+		$page        = $this->render_page();
+		$jquery_deps = wp_scripts()->registered['jquery']->deps;
 
-		foreach ( array( 'jquery-core', 'jquery-migrate' ) as $handle ) {
+		$this->assertNotEmpty( $jquery_deps );
+		foreach ( $jquery_deps as $handle ) {
 			$this->assertSame( 0, $this->script_tag_count( $handle, $page['head'] ), $handle . ' should not print in the head.' );
 			$this->assertSame( 1, $this->script_tag_count( $handle, $page['footer'] ), $handle . ' should print once in the footer.' );
 		}
@@ -504,7 +595,7 @@ class ScriptsToFooterIntegrationTest extends WP_UnitTestCase {
 		$this->go_to_scenario( 'home' );
 		$this->enqueue_test_script();
 
-		$this->assertKeptInHead( self::SCRIPT_SRC, $this->render_page() );
+		$this->assert_only_in_head( self::SCRIPT_SRC, $this->render_page() );
 	}
 
 	/**
@@ -517,8 +608,8 @@ class ScriptsToFooterIntegrationTest extends WP_UnitTestCase {
 		$args    = array();
 		add_filter(
 			'stf_post',
-			static function ( $included, $post_id = null ) use ( &$args ) {
-				$args[] = array( $included, $post_id );
+			static function ( $included, $queried_id = null ) use ( &$args ) {
+				$args[] = array( $included, $queried_id );
 				return false;
 			},
 			10,
@@ -529,9 +620,20 @@ class ScriptsToFooterIntegrationTest extends WP_UnitTestCase {
 
 		$page = $this->render_page();
 
-		$this->assertKeptInHead( self::SCRIPT_SRC, $page );
-		$this->assertNotEmpty( $args );
-		$this->assertSame( array( true, $post_id ), $args[0] );
+		$this->assert_only_in_head( self::SCRIPT_SRC, $page );
+		$this->assertSame( array( array( true, $post_id ) ), $args );
+	}
+
+	/**
+	 * Return values of the deprecated filter that exclude a page: any truthy value.
+	 *
+	 * @return array<string, array{0: mixed}>
+	 */
+	public static function provide_deprecated_exclude_replies() {
+		return array(
+			'true' => array( true ),
+			'on'   => array( 'on' ),
+		);
 	}
 
 	/**
@@ -549,8 +651,8 @@ class ScriptsToFooterIntegrationTest extends WP_UnitTestCase {
 		$args    = array();
 		add_filter(
 			'scripts_to_footer_exclude_page',
-			static function ( $value, $post_id = null ) use ( $return_value, &$args ) {
-				$args[] = array( $value, $post_id );
+			static function ( $value, $queried_id = null ) use ( $return_value, &$args ) {
+				$args[] = array( $value, $queried_id );
 				return $return_value;
 			},
 			10,
@@ -559,20 +661,8 @@ class ScriptsToFooterIntegrationTest extends WP_UnitTestCase {
 		$this->go_to( get_permalink( $post_id ) );
 		$this->enqueue_test_script();
 
-		$this->assertKeptInHead( self::SCRIPT_SRC, $this->render_page() );
-		$this->assertSame( array( null, $post_id ), $args[0] );
-	}
-
-	/**
-	 * Return values of the deprecated filter that exclude a page: any truthy value.
-	 *
-	 * @return array<string, array{0: mixed}>
-	 */
-	public static function provide_deprecated_exclude_replies() {
-		return array(
-			'true' => array( true ),
-			'on'   => array( 'on' ),
-		);
+		$this->assert_only_in_head( self::SCRIPT_SRC, $this->render_page() );
+		$this->assertSame( array( array( null, $post_id ) ), $args );
 	}
 
 	/**
@@ -587,7 +677,7 @@ class ScriptsToFooterIntegrationTest extends WP_UnitTestCase {
 		$this->go_to( get_permalink( $post_id ) );
 		$this->enqueue_test_script();
 
-		$this->assertMovedToFooter( self::SCRIPT_SRC, $this->render_page() );
+		$this->assert_only_in_footer( self::SCRIPT_SRC, $this->render_page() );
 	}
 
 	/**
@@ -609,7 +699,7 @@ class ScriptsToFooterIntegrationTest extends WP_UnitTestCase {
 		$this->go_to( get_permalink( $post_id ) );
 		$this->enqueue_test_script();
 
-		$this->assertKeptInHead( self::SCRIPT_SRC, $this->render_page() );
+		$this->assert_only_in_head( self::SCRIPT_SRC, $this->render_page() );
 		$this->assertSame( 0, $calls );
 	}
 
@@ -646,7 +736,7 @@ class ScriptsToFooterIntegrationTest extends WP_UnitTestCase {
 		$this->go_to_scenario( $scenario );
 		$this->enqueue_test_script();
 
-		$this->assertKeptInHead( self::SCRIPT_SRC, $this->render_page() );
+		$this->assert_only_in_head( self::SCRIPT_SRC, $this->render_page() );
 	}
 
 	/**
@@ -660,7 +750,7 @@ class ScriptsToFooterIntegrationTest extends WP_UnitTestCase {
 		$this->assertTrue( is_post_type_archive( 'stf_book' ) );
 		$this->enqueue_test_script();
 
-		$this->assertKeptInHead( self::SCRIPT_SRC, $this->render_page() );
+		$this->assert_only_in_head( self::SCRIPT_SRC, $this->render_page() );
 	}
 
 	/**
@@ -675,7 +765,7 @@ class ScriptsToFooterIntegrationTest extends WP_UnitTestCase {
 		$this->assertFalse( have_posts() );
 		$this->enqueue_test_script();
 
-		$this->assertMovedToFooter( self::SCRIPT_SRC, $this->render_page() );
+		$this->assert_only_in_footer( self::SCRIPT_SRC, $this->render_page() );
 	}
 
 	/**
@@ -684,12 +774,12 @@ class ScriptsToFooterIntegrationTest extends WP_UnitTestCase {
 	 * @return void
 	 */
 	public function test_empty_post_type_archive_honours_its_exclude_option() {
-		update_option( 'scripts-to-footer', array( 'stf_exclude_stf_book_archive' => '1' ) );
+		$this->save_settings( array( 'stf_exclude_stf_book_archive' => '1' ) );
 		$this->go_to( get_post_type_archive_link( 'stf_book' ) );
 		$this->assertFalse( have_posts() );
 		$this->enqueue_test_script();
 
-		$this->assertKeptInHead( self::SCRIPT_SRC, $this->render_page() );
+		$this->assert_only_in_head( self::SCRIPT_SRC, $this->render_page() );
 	}
 
 	/**
@@ -706,8 +796,8 @@ class ScriptsToFooterIntegrationTest extends WP_UnitTestCase {
 
 		$page = $this->render_page();
 
-		$this->assertMovedToFooter( self::SCRIPT_SRC, $page );
-		$this->assertMovedToFooter( 'https://example.org/footer.js', $page );
+		$this->assert_only_in_footer( self::SCRIPT_SRC, $page );
+		$this->assert_only_in_footer( 'https://example.org/footer.js', $page );
 		$this->assertLessThan(
 			strpos( $page['footer'], 'https://example.org/footer.js' ),
 			strpos( $page['footer'], self::SCRIPT_SRC ),

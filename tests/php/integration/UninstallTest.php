@@ -85,7 +85,6 @@ class UninstallTest extends WP_UnitTestCase {
 		try {
 			include dirname( __DIR__, 3 ) . '/uninstall.php';
 		} finally {
-			wp_set_current_user( 0 );
 			$this->assertSame( array( 'stf_exclude_home' => '1' ), get_option( 'scripts-to-footer' ) );
 			$this->assertSame( '0.7.5', get_option( 'stf_version' ) );
 			$this->assertSame( '0.7.4', get_option( 'stf_previous_version' ) );

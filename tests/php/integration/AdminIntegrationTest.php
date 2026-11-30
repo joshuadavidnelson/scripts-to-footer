@@ -154,27 +154,9 @@ class AdminIntegrationTest extends WP_UnitTestCase {
 	}
 
 	/**
-	 * An invalid or missing nonce cannot change the flag.
+	 * POST data without a valid nonce, and the action to mint a nonce for, if any.
 	 *
-	 * @dataProvider provide_bad_nonces
-	 *
-	 * @param array $post The POST data.
-	 * @return void
-	 */
-	public function test_metabox_save_requires_valid_nonce( $post ) {
-		$post_id = $this->create_post();
-		$this->login_as( 'administrator' );
-		$_POST = $post;
-
-		$this->admin()->metabox_save( $post_id );
-
-		$this->assert_save_is_rejected( $post_id, 'A bad nonce' );
-	}
-
-	/**
-	 * POST data without a valid nonce.
-	 *
-	 * @return array<string, array{0: array}>
+	 * @return array<string, array{0: array, 1: string|null}>
 	 */
 	public static function provide_bad_nonces() {
 		return array(
@@ -183,15 +165,34 @@ class AdminIntegrationTest extends WP_UnitTestCase {
 					'stf_nonce'   => 'invalid',
 					'stf_exclude' => '1',
 				),
+				null,
 			),
-			'missing nonce' => array( array( 'stf_exclude' => '1' ) ),
-			'wrong action'  => array(
-				array(
-					'stf_nonce'   => wp_create_nonce( 'other_action' ),
-					'stf_exclude' => '1',
-				),
-			),
+			'missing nonce' => array( array( 'stf_exclude' => '1' ), null ),
+			'wrong action'  => array( array( 'stf_exclude' => '1' ), 'other_action' ),
 		);
+	}
+
+	/**
+	 * An invalid or missing nonce cannot change the flag.
+	 *
+	 * @dataProvider provide_bad_nonces
+	 *
+	 * @param array       $post         The POST data.
+	 * @param string|null $nonce_action The action to mint a nonce for after login, or null to post none.
+	 * @return void
+	 */
+	public function test_metabox_save_requires_valid_nonce( $post, $nonce_action ) {
+		$post_id = $this->create_post();
+		$this->login_as( 'administrator' );
+		if ( null !== $nonce_action ) {
+			// A nonce binds to the user, so it is minted for the logged-in user.
+			$post['stf_nonce'] = wp_create_nonce( $nonce_action );
+		}
+		$_POST = $post;
+
+		$this->admin()->metabox_save( $post_id );
+
+		$this->assert_save_is_rejected( $post_id, 'A bad nonce' );
 	}
 
 	/**
@@ -243,11 +244,6 @@ class AdminIntegrationTest extends WP_UnitTestCase {
 	 * @return void
 	 */
 	public function test_admin_init_registers_setting() {
-		// WordPress before 6.3 warns when unregistering a setting whose group was never
-		// registered, so only unregister what a test actually registered.
-		if ( isset( get_registered_settings()['scripts-to-footer'] ) ) {
-			unregister_setting( 'scripts-to-footer', 'scripts-to-footer' );
-		}
 		$this->assertArrayNotHasKey( 'scripts-to-footer', get_registered_settings() );
 
 		$this->find_hooked( 'admin_init', 'STF_Admin_Settings', 'page_init' )->page_init();
@@ -341,15 +337,17 @@ class AdminIntegrationTest extends WP_UnitTestCase {
 	}
 
 	/**
-	 * The settings action link is hooked under the plugin's real basename.
+	 * The plugins screen shows the settings link first, ahead of the other action links.
 	 *
 	 * @return void
 	 */
-	public function test_action_links_hooked_under_real_basename() {
-		$hook = 'plugin_action_links_' . plugin_basename( realpath( dirname( __DIR__, 3 ) . '/scripts-to-footer.php' ) );
+	public function test_plugins_list_shows_settings_link_for_the_plugin() {
+		$basename = plugin_basename( realpath( dirname( __DIR__, 3 ) . '/scripts-to-footer.php' ) );
 
-		$admin = $this->find_hooked( $hook, 'STF_Admin', 'plugin_settings_link' );
+		$links = apply_filters( 'plugin_action_links_' . $basename, array( 'deactivate' ) );
 
-		$this->assertSame( 10, has_filter( $hook, array( $admin, 'plugin_settings_link' ) ) );
+		$this->assertCount( 2, $links );
+		$this->assertStringContainsString( 'options-general.php?page=scripts-to-footer', $links[0] );
+		$this->assertSame( 'deactivate', $links[1] );
 	}
 }
