@@ -11,6 +11,7 @@ import { ContentTracker, ensureBaseline, resetSite } from '../../config/seed';
 import type { Baseline } from '../../config/seed';
 import { getExcludeMeta, setExcludeMeta } from '../../config/plugin-state';
 import { storageStatePath } from '../../config/roles';
+import { excludeCheckbox } from '../../config/editor';
 import {
 	getPlacement,
 	visitorContext,
@@ -58,7 +59,7 @@ test.describe( 'Subscriber role', () => {
 			await expect( page.locator( 'input[name="scripts-to-footer[stf_exclude_home]"]' ) ).toBeVisible();
 
 			await admin.editPost( baseline.postId );
-			await expect( page.locator( '#stf_exclude' ) ).toHaveCount( 1 );
+			await expect( excludeCheckbox( page ) ).toHaveCount( 1 );
 		} );
 	} );
 

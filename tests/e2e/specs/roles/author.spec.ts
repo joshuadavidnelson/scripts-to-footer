@@ -11,7 +11,7 @@ import { ContentTracker, ensureBaseline, resetSite } from '../../config/seed';
 import type { Baseline } from '../../config/seed';
 import { getExcludeMeta } from '../../config/plugin-state';
 import { ROLE_USERS, storageStatePath } from '../../config/roles';
-import { openMetaBoxes, saveWithMetaBoxes } from '../../config/editor';
+import { openMetaBoxes, saveWithMetaBoxes, excludeCheckbox } from '../../config/editor';
 import {
 	getPlacement,
 	visitorContext,
@@ -55,7 +55,7 @@ test.describe( 'Author role', () => {
 
 			await admin.editPost( post.id );
 			await openMetaBoxes( page );
-			await page.locator( '#stf_exclude' ).check();
+			await excludeCheckbox( page ).check();
 			await saveWithMetaBoxes( page );
 
 			expect( await getExcludeMeta( requestUtils, post.id ) ).toEqual( { exists: true, value: '1' } );
@@ -70,14 +70,14 @@ test.describe( 'Author role', () => {
 		const own = await tracker.create( authorUtils, { title: 'STF Author Control', content: 'x' } );
 		await admin.editPost( own.id );
 		await openMetaBoxes( page );
-		await expect( page.locator( '#stf_exclude' ) ).toHaveCount( 1 );
+		await expect( excludeCheckbox( page ) ).toHaveCount( 1 );
 
 		const response = await page.goto( `/wp-admin/post.php?post=${ baseline.postId }&action=edit` );
 		// Core's wp_die() status varies by version: 403 on current WordPress,
 		// 500 on the 6.2 floor. The denial itself is asserted by the message.
 		expect( response?.status() ).toBeGreaterThanOrEqual( 400 );
 		await expect( page.locator( 'body' ) ).toContainText( /not allowed to edit/i );
-		await expect( page.locator( '#stf_exclude' ) ).toHaveCount( 0 );
+		await expect( excludeCheckbox( page ) ).toHaveCount( 0 );
 
 		expect( ( await getExcludeMeta( requestUtils, baseline.postId ) ).exists ).toBe( false );
 		const visitor = await visitorContext( baseURL );

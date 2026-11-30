@@ -7,7 +7,8 @@ import { RequestUtils } from '@wordpress/e2e-test-utils-playwright';
 /**
  * Internal dependencies
  */
-import { ADMIN_STORAGE_STATE, ROLE_USERS, storageStatePath } from './roles';
+import { ADMIN_STORAGE_STATE, PLUGIN_MANAGER_CAPS, PLUGIN_MANAGER_ROLE, ROLE_USERS, storageStatePath } from './roles';
+import { wpCli, wpCliOk } from './wp-cli';
 import type { Role } from './roles';
 
 interface UserRecord {
@@ -36,6 +37,12 @@ setup( 'create role users and store their authenticated state', async ( { baseUR
 		storageStatePath: ADMIN_STORAGE_STATE,
 	} );
 	await admin.setupRest();
+
+	// The custom role must exist before a user can be given it.
+	if ( 0 !== ( await wpCli( [ 'role', 'exists', PLUGIN_MANAGER_ROLE ] ) ).exitCode ) {
+		await wpCliOk( [ 'role', 'create', PLUGIN_MANAGER_ROLE, 'STF Plugin Manager' ] );
+	}
+	await wpCliOk( [ 'cap', 'add', PLUGIN_MANAGER_ROLE, ...PLUGIN_MANAGER_CAPS ] );
 
 	const existingUsers: UserRecord[] = await admin.rest( {
 		path: '/wp/v2/users',

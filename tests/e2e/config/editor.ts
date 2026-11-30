@@ -1,7 +1,7 @@
 /**
  * Block editor helpers shared by the meta box and role specs.
  */
-import type { Page } from '@playwright/test';
+import type { Locator, Page } from '@playwright/test';
 
 /**
  * Click the editor's save/update button and wait for the follow-up meta box
@@ -41,4 +41,29 @@ export async function openMetaBoxes( page: Page ): Promise< void > {
 		// A centered drag handle overlays the middle of the bar; click its left edge.
 		await toggle.click( { position: { x: 20, y: 10 } } );
 	}
+}
+
+/** ID of the plugin's meta box container. */
+export const META_BOX_ID = 'scripts-to-footer';
+
+/** ID of the meta box's exclude checkbox. */
+export const EXCLUDE_CHECKBOX_ID = 'stf_exclude';
+
+/**
+ * The plugin's meta box container, in the block or classic editor.
+ *
+ * @param page Editor page.
+ */
+export function metaBox( page: Page ): Locator {
+	return page.locator( `#${ META_BOX_ID }` );
+}
+
+/**
+ * The meta box's "Turn Plugin Off" checkbox. Every spec reaches it through
+ * this one locator, so a later change to the control is a single edit.
+ *
+ * @param page Editor page.
+ */
+export function excludeCheckbox( page: Page ): Locator {
+	return page.locator( `#${ EXCLUDE_CHECKBOX_ID }` );
 }
