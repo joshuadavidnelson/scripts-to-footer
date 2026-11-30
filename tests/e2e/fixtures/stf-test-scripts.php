@@ -5,12 +5,15 @@
  * Every spec asserts where these handles print relative to `</head>`, so each
  * one covers a distinct case the plugin has to handle:
  *
- *   stf-test-header   plain header script, no dependencies.
+ *   stf-test-header   header script with localized data, which prints as
+ *                     `<script id="stf-test-header-js-extra">`.
  *   stf-test-dep-a    header script, the root of a dependency chain.
  *   stf-test-dep-b    header script, depends on stf-test-dep-a.
  *   stf-test-chain    header script, depends on stf-test-dep-b.
- *   stf-test-inline   header script with an inline `before` script, which
- *                     prints as `<script id="stf-test-inline-js-before">`.
+ *   stf-test-inline   header script with inline `before` and `after`
+ *                     scripts (`stf-test-inline-js-before` / `-js-after`).
+ *   stf-test-registered  registered, never enqueued.
+ *   stf-test-style    a stylesheet (`stf-test-style-css`), not a script.
  *   stf-test-footer   already registered for the footer.
  *   jquery            core jQuery (prints as jquery-core / jquery-migrate).
  *
@@ -39,6 +42,8 @@ function stf_test_scripts_enqueue() {
 	$ver = '1.0.0';
 
 	wp_enqueue_script( 'stf-test-header', $src, array(), $ver, false );
+	// Printed as `stf-test-header-js-extra`, which must travel with its handle.
+	wp_localize_script( 'stf-test-header', 'stfTestHeader', array( 'ready' => '1' ) );
 
 	wp_enqueue_script( 'stf-test-dep-a', $src, array(), $ver, false );
 	wp_enqueue_script( 'stf-test-dep-b', $src, array( 'stf-test-dep-a' ), $ver, false );
@@ -46,6 +51,13 @@ function stf_test_scripts_enqueue() {
 
 	wp_enqueue_script( 'stf-test-inline', $src, array(), $ver, false );
 	wp_add_inline_script( 'stf-test-inline', 'window.stfTestInline = true;', 'before' );
+	wp_add_inline_script( 'stf-test-inline', 'window.stfTestInlineAfter = true;', 'after' );
+
+	// Registered but never enqueued: excluding it must not print it.
+	wp_register_script( 'stf-test-registered', $src, array(), $ver, false );
+
+	// Stylesheets are not the plugin's business; this one stays in <head>.
+	wp_enqueue_style( 'stf-test-style', WPMU_PLUGIN_URL . '/stf-test-assets/noop.css', array(), $ver );
 
 	wp_enqueue_script( 'stf-test-footer', $src, array(), $ver, true );
 
