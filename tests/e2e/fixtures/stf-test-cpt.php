@@ -73,3 +73,41 @@ function stf_test_cpt_register() {
 	);
 }
 add_action( 'init', 'stf_test_cpt_register' );
+
+/**
+ * Register `stf_test_late`, a public post type with an archive, on a late
+ * hook named by the `stf_test_late_cpt_hook` option ("<hook>" or
+ * "<hook>:<priority>", e.g. "init:99" or "wp_loaded"). With the option unset
+ * the type does not exist. Models code that registers its post types after
+ * the plugin has loaded.
+ *
+ * @return void
+ */
+function stf_test_cpt_schedule_late() {
+
+	$setting = (string) get_option( 'stf_test_late_cpt_hook', '' );
+	if ( '' === $setting ) {
+		return;
+	}
+
+	$parts    = explode( ':', $setting, 2 );
+	$hook     = $parts[0];
+	$priority = isset( $parts[1] ) ? (int) $parts[1] : 10;
+
+	add_action(
+		$hook,
+		static function () {
+			register_post_type(
+				'stf_test_late',
+				array(
+					'label'       => 'STF Test Late',
+					'public'      => true,
+					'has_archive' => true,
+					'rewrite'     => array( 'slug' => 'stf-test-late' ),
+				)
+			);
+		},
+		$priority
+	);
+}
+stf_test_cpt_schedule_late();

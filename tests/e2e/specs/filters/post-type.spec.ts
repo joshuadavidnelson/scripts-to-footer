@@ -11,6 +11,7 @@ import { fetchPlacement } from '../../config/front';
 import { ensureBaseline, resetSite, CPT } from '../../config/seed';
 import type { Baseline } from '../../config/seed';
 import { setFilterOverrides } from '../../config/filter-overrides';
+import { setExcludeMeta } from '../../config/plugin-state';
 
 test.describe( 'stf_{post_type} filters', () => {
 	let baseline: Baseline;
@@ -21,6 +22,7 @@ test.describe( 'stf_{post_type} filters', () => {
 	} );
 
 	test.afterEach( async ( { requestUtils } ) => {
+		await setExcludeMeta( requestUtils, baseline.postId, null );
 		await resetSite( requestUtils );
 	} );
 
@@ -56,4 +58,20 @@ test.describe( 'stf_{post_type} filters', () => {
 		expectLeftInHead( await fetchPlacement( baseURL, baseline.itemLink ) );
 		expectMovedToFooter( await fetchPlacement( baseURL, baseline.postLink ) );
 	} );
+
+	// The meta exclusion is checked before the filter runs, so no stf_post
+	// callback, at any priority, can re-include a post the site excluded.
+	for ( const priority of [ 1, 10, 99 ] ) {
+		test( `stf_post true at priority ${ priority } does not re-include a post its meta excludes`, async ( { requestUtils, baseURL } ) => {
+			// Control, same test: with the meta clear, the filter decides (false excludes).
+			await setFilterOverrides( requestUtils, { stf_post: { set: false, priority } } );
+			expectLeftInHead( await fetchPlacement( baseURL, baseline.postLink ) );
+
+			await setExcludeMeta( requestUtils, baseline.postId, 1 );
+			await setFilterOverrides( requestUtils, { stf_post: { set: true, priority } } );
+
+			expectLeftInHead( await fetchPlacement( baseURL, baseline.postLink ) );
+			expectMovedToFooter( await fetchPlacement( baseURL, baseline.pageLink ) );
+		} );
+	}
 } );

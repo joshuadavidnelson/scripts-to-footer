@@ -33,6 +33,26 @@ test.describe( 'Debug log check: classification', () => {
 		expect( pluginDiagnostics( log ) ).toEqual( [] );
 	} );
 
+	test( 'flags core notices about the plugin\'s hooks, functions and classes', () => {
+		const log = [
+			at( `PHP Deprecated:  Hook scripts_to_footer_exclude_page is <strong>deprecated</strong> since version 0.6.0! Use stf_{$post_type} instead. in ${ CORE_FILE } on line 6121` ),
+			at( `PHP Deprecated:  Function stf_get_option is <strong>deprecated</strong> since version 0.8.0! in ${ CORE_FILE } on line 6031` ),
+			at( `PHP Notice:  Function stf_register_type was called <strong>incorrectly</strong>. Reserved name. in ${ CORE_FILE } on line 6085` ),
+			at( `PHP Deprecated:  Class STF_Public is <strong>deprecated</strong> since version 0.8.0! in ${ CORE_FILE } on line 6200` ),
+			at( `PHP Deprecated:  Method ScriptsToFooter\\Plugin::run is <strong>deprecated</strong> since version 0.9.0! in ${ CORE_FILE } on line 6300` ),
+		].join( '\n' );
+		expect( pluginDiagnostics( log ) ).toHaveLength( 5 );
+	} );
+
+	test( 'ignores core notices about other code, even when they mention the plugin later on', () => {
+		const log = [
+			at( `PHP Notice:  Function _load_textdomain_just_in_time was called <strong>incorrectly</strong>. in ${ CORE_FILE } on line 6121` ),
+			at( `PHP Deprecated:  Hook other_plugin_stf_thing is <strong>deprecated</strong> since version 1.0! in ${ CORE_FILE } on line 6121` ),
+			at( `PHP Deprecated:  Function get_stuff is <strong>deprecated</strong>! Use stf_get_option() instead. in ${ CORE_FILE } on line 6031` ),
+		].join( '\n' );
+		expect( pluginDiagnostics( log ) ).toEqual( [] );
+	} );
+
 	test( 'ignores lines that name the plugin but are not PHP diagnostics', () => {
 		expect( pluginDiagnostics( at( `Scripts-to-Footer debug: loaded ${ PLUGIN_FILE }` ) ) ).toEqual( [] );
 	} );
