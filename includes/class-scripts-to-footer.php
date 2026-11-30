@@ -126,7 +126,7 @@ class Scripts_To_Footer {
 		}
 
 		// See if it's a previous version, which may not have set the version option.
-		if ( false === $current_version || STF_VERSION !== $current_version ) {
+		if ( STF_VERSION !== $current_version ) {
 			// Save current version.
 			update_option( 'stf_version', STF_VERSION, false );
 		}
