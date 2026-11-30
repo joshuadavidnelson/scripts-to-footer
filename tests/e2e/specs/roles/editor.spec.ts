@@ -9,7 +9,7 @@ import { test, expect } from '../../config/test';
 import { ContentTracker, ensureBaseline, resetSite } from '../../config/seed';
 import { getExcludeMeta } from '../../config/plugin-state';
 import { storageStatePath } from '../../config/roles';
-import { openMetaBoxes, saveWithMetaBoxes } from '../../config/editor';
+import { openMetaBoxes, saveWithMetaBoxes, excludeCheckbox } from '../../config/editor';
 import {
 	getPlacement,
 	visitorContext,
@@ -64,7 +64,7 @@ test.describe( 'Editor role', () => {
 
 			await admin.editPost( post.id );
 			await openMetaBoxes( page );
-			await page.locator( '#stf_exclude' ).check();
+			await excludeCheckbox( page ).check();
 			await saveWithMetaBoxes( page );
 
 			expect( await getExcludeMeta( requestUtils, post.id ) ).toEqual( { exists: true, value: '1' } );

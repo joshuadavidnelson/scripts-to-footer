@@ -158,4 +158,34 @@ test.describe( 'Unsupported post types and taxonomies', () => {
 			} );
 		}
 	} );
+
+	test.describe( 'narrowing the supported types', () => {
+		test( 'removing post leaves posts in the head while pages move', async ( { requestUtils, baseURL } ) => {
+			await setFilterOverrides( requestUtils, { scripts_to_footer_post_types: { remove: [ 'post' ] } } );
+
+			expectLeftInHead( await fetchPlacement( baseURL, baseline.postLink ) );
+			expectMovedToFooter( await fetchPlacement( baseURL, baseline.pageLink ) );
+		} );
+
+		test( 'a non-array post types value supports no post type, singles only', async ( { requestUtils, baseURL } ) => {
+			await setFilterOverrides( requestUtils, { scripts_to_footer_post_types: { set: false } } );
+
+			expectLeftInHead( await fetchPlacement( baseURL, baseline.postLink ) );
+			expectLeftInHead( await fetchPlacement( baseURL, baseline.pageLink ) );
+			// Views that are not post type singles or archives are unaffected.
+			expectMovedToFooter( await fetchPlacement( baseURL, baseline.urls.home ) );
+			expectMovedToFooter( await fetchPlacement( baseURL, baseline.urls.category ) );
+			expectMovedToFooter( await fetchPlacement( baseURL, baseline.urls.tag ) );
+			expectMovedToFooter( await fetchPlacement( baseURL, baseline.urls.date ) );
+		} );
+
+		test( 'a non-array taxonomies value supports no taxonomy archive', async ( { requestUtils, baseURL } ) => {
+			await setFilterOverrides( requestUtils, { scripts_to_footer_taxonomies: { set: false } } );
+
+			expectLeftInHead( await fetchPlacement( baseURL, baseline.urls.category ) );
+			expectLeftInHead( await fetchPlacement( baseURL, baseline.urls.tag ) );
+			expectMovedToFooter( await fetchPlacement( baseURL, baseline.postLink ) );
+			expectMovedToFooter( await fetchPlacement( baseURL, baseline.urls.home ) );
+		} );
+	} );
 } );

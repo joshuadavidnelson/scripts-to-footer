@@ -9,7 +9,7 @@ import type { Page } from '@playwright/test';
 /**
  * Internal dependencies
  */
-import { ensureBaseline, resetSite, CPT } from '../../config/seed';
+import { ensureBaseline, resetSite, CPT, TAX } from '../../config/seed';
 import type { Baseline } from '../../config/seed';
 import { getPluginState } from '../../config/plugin-state';
 import { setFilterOverrides } from '../../config/filter-overrides';
@@ -236,5 +236,96 @@ test.describe( 'Settings page', () => {
 			await visitor.dispose();
 		}
 		await resetSite( requestUtils );
+	} );
+
+	test( 'is listed under Settings as "Scripts to Footer"', async ( { page } ) => {
+		await page.goto( '/wp-admin/' );
+		const link = page.locator( '#menu-settings a', { hasText: 'Scripts to Footer' } );
+		await expect( link ).toHaveCount( 1 );
+		expect( await link.getAttribute( 'href' ) ).toBe( 'options-general.php?page=scripts-to-footer' );
+	} );
+
+	test.describe( 'form markup', () => {
+		/**
+		 * The settings form's HTML, with the per-request nonce and referer
+		 * values blanked so it can be compared with a stored snapshot. Core's
+		 * section heading ids (added after WordPress 6.2) are dropped, so one
+		 * snapshot holds for every supported version.
+		 *
+		 * @param page Admin page.
+		 */
+		async function formHtml( page: Page ): Promise< string > {
+			await page.goto( SETTINGS_URL );
+			const html = await page.locator( 'form[action="options.php"]' ).evaluate( ( form ) => form.outerHTML );
+			return html
+				.replace( /(name="_wpnonce"[^>]*value=")[^"]*"/, '$1"' )
+				.replace( /(id="_wpnonce"[^>]*value=")[^"]*"/, '$1"' )
+				.replace( /(name="_wp_http_referer"[^>]*value=")[^"]*"/, '$1"' )
+				.replace( /<h2 id="wp-settings-section-[^"]*">/g, '<h2>' );
+		}
+
+		test( 'matches the stored snapshot by default', async ( { page } ) => {
+			expect( await formHtml( page ) ).toMatchSnapshot( 'settings-form-default.html' );
+		} );
+
+		test( 'lists opted-in custom post types and taxonomies', async ( { page, requestUtils } ) => {
+			await setFilterOverrides( requestUtils, {
+				scripts_to_footer_post_types: { append: [ CPT ] },
+				scripts_to_footer_taxonomies: { append: [ TAX ] },
+			} );
+
+			const html = await formHtml( page );
+			expect( html ).toContain( 'STF Test Item' );
+			expect( html ).toContain( 'STF Test Term' );
+			expect( html ).toMatchSnapshot( 'settings-form-opted-in.html' );
+		} );
+
+		test( 'renders no post type list when the supported types filter returns false', async ( { page, requestUtils } ) => {
+			await setFilterOverrides( requestUtils, { scripts_to_footer_post_types: { set: false } } );
+
+			await page.goto( SETTINGS_URL );
+			await expect( box( page, 'stf_exclude_post_archive' ) ).toHaveCount( 0 );
+			await expect( box( page, 'stf_exclude_page_archive' ) ).toHaveCount( 0 );
+			const row = page.locator( 'tr', { has: page.locator( 'th', { hasText: 'Post Type Archives' } ) } );
+			await expect( row.locator( 'ul' ) ).toHaveCount( 0 );
+			// The taxonomy list is unaffected.
+			await expect( box( page, 'stf_exclude_category_archive' ) ).toHaveCount( 1 );
+		} );
+	} );
+
+	test( 'a raw options.php POST is sanitized to known keys and integers', async ( { page, requestUtils, baseURL } ) => {
+		await page.goto( SETTINGS_URL );
+		const field = async ( name: string ) => ( await page.locator( `form[action="options.php"] input[name="${ name }"]` ).getAttribute( 'value' ) ) ?? '';
+
+		const response = await page.request.post( '/wp-admin/options.php', {
+			form: {
+				option_page: await field( 'option_page' ),
+				action: 'update',
+				_wpnonce: await field( '_wpnonce' ),
+				_wp_http_referer: await field( '_wp_http_referer' ),
+				'scripts-to-footer[stf_exclude_home]': 'abc',
+				'scripts-to-footer[stf_exclude_search]': '2',
+				'scripts-to-footer[junk]': '1',
+				// Not opted in, so not a known key.
+				[ `scripts-to-footer[stf_exclude_${ CPT }_archive]` ]: '1',
+			},
+		} );
+		expect( response.ok() ).toBe( true );
+
+		expect( ( await getPluginState( requestUtils ) ).options ).toEqual( { stf_exclude_home: 0, stf_exclude_search: 2 } );
+
+		const visitor = await visitorContext( baseURL );
+		try {
+			expectMovedToFooter( await getPlacement( visitor, baseline.urls.home ) );
+			// 2 is truthy, so search results are excluded...
+			expectLeftInHead( await getPlacement( visitor, baseline.urls.search ) );
+		} finally {
+			await visitor.dispose();
+		}
+
+		// ...but the box only shows as checked for a stored 1.
+		await page.goto( SETTINGS_URL );
+		await expect( box( page, 'stf_exclude_search' ) ).not.toBeChecked();
+		await expect( box( page, 'stf_exclude_home' ) ).not.toBeChecked();
 	} );
 } );

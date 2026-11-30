@@ -11,9 +11,19 @@ export const AUTH_DIR = path.join( __dirname, '..', '..', '..', 'playwright', '.
 /**
  * Roles the harness keeps a signed-in browser state for.
  */
-export const ROLES = [ 'administrator', 'editor', 'author', 'subscriber' ] as const;
+export const ROLES = [ 'administrator', 'editor', 'author', 'subscriber', 'plugin_manager' ] as const;
 
 export type Role = ( typeof ROLES )[ number ];
+
+/**
+ * A custom role `auth.setup.ts` creates with WP-CLI: it can activate plugins
+ * but not install them, so the plugins screen shows it the plugin's
+ * Settings link but not its row meta links.
+ */
+export const PLUGIN_MANAGER_ROLE = 'stf_plugin_manager';
+
+/** Capabilities of {@link PLUGIN_MANAGER_ROLE}. */
+export const PLUGIN_MANAGER_CAPS = [ 'read', 'activate_plugins' ];
 
 /**
  * Non-admin users created by `auth.setup.ts`, keyed by role.
@@ -42,6 +52,12 @@ export const ROLE_USERS: Record<
 		password: 'stf-subscriber-password',
 		email: 'stf_subscriber@example.com',
 		roles: [ 'subscriber' ],
+	},
+	plugin_manager: {
+		username: 'stf_plugin_manager',
+		password: 'stf-plugin-manager-password',
+		email: 'stf_plugin_manager@example.com',
+		roles: [ PLUGIN_MANAGER_ROLE ],
 	},
 };
 

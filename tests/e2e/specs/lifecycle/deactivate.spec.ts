@@ -9,7 +9,7 @@ import { test, expect } from '../../config/test';
  */
 import { ensureBaseline, resetSite } from '../../config/seed';
 import type { Baseline } from '../../config/seed';
-import { PLUGIN_SLUG } from '../../config/roles';
+import { PLUGIN_FILE, PLUGIN_SLUG } from '../../config/roles';
 import { expectCliSuccess, wpCli, wpCliOk } from '../../config/wp-cli';
 import {
 	getPlacement,
@@ -60,6 +60,27 @@ test.describe( 'Plugin deactivation', () => {
 
 			expectMovedToFooter( await getPlacement( visitor, baseline.urls.home ) );
 			expectMovedToFooter( await getPlacement( visitor, baseline.postLink ) );
+		} finally {
+			await visitor.dispose();
+		}
+	} );
+
+	test( 'deactivating and activating from the Plugins screen works cleanly', async ( { page, baseURL } ) => {
+		const row = page.locator( `tr[data-plugin="${ PLUGIN_FILE }"]` );
+		const visitor = await visitorContext( baseURL );
+		try {
+			await page.goto( '/wp-admin/plugins.php' );
+			await row.locator( '.deactivate a' ).click();
+			await expect( page.locator( '#message, .notice' ).filter( { hasText: 'Plugin deactivated.' } ) ).toBeVisible();
+			expectLeftInHead( await getPlacement( visitor, baseline.urls.home ) );
+
+			await row.locator( '.activate a' ).click();
+			await expect( page.locator( '#message, .notice' ).filter( { hasText: 'Plugin activated.' } ) ).toBeVisible();
+			// WordPress reports output printed during activation as an error notice.
+			await expect( page.getByText( /generated \d+ characters of unexpected output/ ) ).toHaveCount( 0 );
+			await expect( row ).toHaveClass( /\bactive\b/ );
+
+			expectMovedToFooter( await getPlacement( visitor, baseline.urls.home ) );
 		} finally {
 			await visitor.dispose();
 		}
