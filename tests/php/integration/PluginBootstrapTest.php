@@ -63,4 +63,33 @@ class PluginBootstrapTest extends WP_UnitTestCase {
 		$this->assertNotSame( '', $data['Version'] );
 		$this->assertSame( $data['Version'], STF_VERSION );
 	}
+
+	/**
+	 * The activation and deactivation callbacks load the classes they use.
+	 *
+	 * The unit bootstrap preloads both classes, so a wrong or missing require in the main
+	 * file would only fatal on a real activation.
+	 *
+	 * @return void
+	 */
+	public function test_lifecycle_callbacks_load_their_classes() {
+		$includes = dirname( __DIR__, 3 ) . '/includes/';
+
+		stf_activate();
+		stf_deactivate();
+
+		$included = array_map( 'realpath', get_included_files() );
+		$this->assertContains( realpath( $includes . 'class-stf-activator.php' ), $included );
+		$this->assertContains( realpath( $includes . 'class-stf-deactivator.php' ), $included );
+	}
+
+	/**
+	 * The plugin name constant and getter match the plugin slug.
+	 *
+	 * @return void
+	 */
+	public function test_plugin_name_constant_is_the_slug() {
+		$this->assertSame( 'scripts-to-footer', STF_PLUGIN_NAME );
+		$this->assertSame( 'scripts-to-footer', ( new Scripts_To_Footer() )->get_plugin_name() );
+	}
 }

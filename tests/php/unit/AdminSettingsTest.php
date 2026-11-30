@@ -203,6 +203,25 @@ class AdminSettingsTest extends TestCase {
 	}
 
 	/**
+	 * A helper that returns a truthy non-array leaves both option lists empty, without a foreach warning.
+	 *
+	 * The real STF_Functions only returns an array or false, so an injected helper is the only
+	 * way to reach the is_array() guards with a non-array that is truthy.
+	 *
+	 * @return void
+	 */
+	public function test_option_lists_are_empty_when_the_helper_returns_non_arrays() {
+		$functions = Mockery::mock( STF_Functions::class );
+		$functions->shouldReceive( 'post_types_supported' )->once()->andReturn( 'page' );
+		$functions->shouldReceive( 'taxonomies_supported' )->once()->andReturn( 'category' );
+
+		$settings = new STF_Admin_Settings( $functions );
+
+		$this->assertSame( array(), $settings->post_type_options() );
+		$this->assertSame( array(), $settings->taxonomy_options() );
+	}
+
+	/**
 	 * Provides post type filter replies and the field names built from them.
 	 *
 	 * @return array

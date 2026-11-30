@@ -113,6 +113,23 @@ class AdminTest extends TestCase {
 	}
 
 	/**
+	 * With a null plugin file and an empty row, no links are added: the row is compared strictly.
+	 *
+	 * A loose comparison would treat null and '' as the same row and add the links.
+	 *
+	 * @covers STF_Admin::plugin_links
+	 *
+	 * @return void
+	 */
+	public function test_plugin_links_compare_the_row_strictly() {
+		WP_Mock::userFunction( 'current_user_can', array( 'return' => true ) );
+
+		$admin = new STF_Admin( 'scripts-to-footer', STF_VERSION, null );
+
+		$this->assertSame( array( 'x' ), $admin->plugin_links( array( 'x' ), '' ) );
+	}
+
+	/**
 	 * The three links the plugin appends to its own row.
 	 *
 	 * @return string[]
