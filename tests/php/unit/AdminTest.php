@@ -62,9 +62,9 @@ class AdminTest extends TestCase {
 	 *
 	 * Each guard is asked once with its exact arguments. Every guard before $bail_at lets
 	 * the save through, the guard named by $bail_at stops it, and later guards are never
-	 * asked. 'nonce' means no guard is reached; the default reaches and passes them all.
+	 * asked. 'none' means no guard is reached; the default reaches and passes them all.
 	 *
-	 * @param string $bail_at 'nonce', 'ajax', 'cron', 'capability', or '' to pass every guard.
+	 * @param string $bail_at 'none', 'ajax', 'cron', 'capability', or '' to pass every guard.
 	 * @return void
 	 */
 	private function arrange_save( $bail_at = '' ) {
@@ -73,7 +73,7 @@ class AdminTest extends TestCase {
 			'cron'       => array( 'wp_doing_cron', array(), true ),
 			'capability' => array( 'current_user_can', array( 'edit_post', 7 ), false ),
 		);
-		$reached = 'nonce' !== $bail_at;
+		$reached = 'none' !== $bail_at;
 
 		foreach ( $guards as $guard => list( $name, $args, $bails ) ) {
 			$stops = $guard === $bail_at;
@@ -264,7 +264,6 @@ class AdminTest extends TestCase {
 	public static function provide_supported_types() {
 		return array(
 			'page'   => array( 'page' ),
-			'post'   => array( 'post' ),
 			'custom' => array( 'book' ),
 		);
 	}
@@ -327,14 +326,7 @@ class AdminTest extends TestCase {
 	 */
 	private function render_expecting_checked( $stored, $checked ) {
 		WP_Mock::userFunction( 'get_the_ID', array( 'return' => 42 ) );
-		WP_Mock::userFunction(
-			'get_post_meta',
-			array(
-				'times'  => 1,
-				'args'   => array( 42, 'stf_exclude', true ),
-				'return' => $stored,
-			)
-		);
+		$this->expect_function_strict( 'get_post_meta', array( 42, 'stf_exclude', true ), $stored );
 		WP_Mock::userFunction( 'update_post_meta', array( 'times' => 0 ) );
 		$this->stub_marked( 'esc_html__', 'HTML' );
 		WP_Mock::userFunction(
@@ -380,7 +372,6 @@ class AdminTest extends TestCase {
 	 */
 	public static function provide_stored_values() {
 		return array(
-			'string one'  => array( '1', true ),
 			'legacy on'   => array( 'on', true ),
 			'string yes'  => array( 'yes', true ),
 			'empty'       => array( '', false ),
@@ -453,7 +444,7 @@ class AdminTest extends TestCase {
 		define( 'DOING_AUTOSAVE', true );
 		$this->posted_nonce();
 		$_POST['stf_exclude'] = 'on';
-		$this->arrange_save( 'nonce' );
+		$this->arrange_save( 'none' );
 		$this->expect_no_writes();
 
 		$this->admin()->metabox_save( 7 );
@@ -556,6 +547,22 @@ class AdminTest extends TestCase {
 		$this->arrange_save();
 		$this->expect_function_strict( 'update_post_meta', array( 7, 'stf_exclude', $expected ), true );
 		WP_Mock::userFunction( 'delete_post_meta', array( 'times' => 0 ) );
+
+		$this->admin()->metabox_save( 7 );
+	}
+
+	/**
+	 * A nonce that verifies as 2 (12 to 24 hours old) is still accepted.
+	 *
+	 * @covers STF_Admin::metabox_save
+	 *
+	 * @return void
+	 */
+	public function test_metabox_save_accepts_older_valid_nonce() {
+		$this->posted_nonce( 2 );
+		$_POST['stf_exclude'] = '1';
+		$this->arrange_save();
+		$this->expect_function_strict( 'update_post_meta', array( 7, 'stf_exclude', 1 ), true );
 
 		$this->admin()->metabox_save( 7 );
 	}

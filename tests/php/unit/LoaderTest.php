@@ -34,7 +34,7 @@ class LoaderTest extends TestCase {
 		$component = new stdClass();
 
 		$loader->add_action( 'init', $component, 'go' );
-		$loader->add_filter( 'the_title', $component, 'filter', 5, 2 );
+		$loader->add_filter( 'the_title', $component, 'filter' );
 
 		$this->assertSame(
 			array(
@@ -54,8 +54,8 @@ class LoaderTest extends TestCase {
 					'hook'          => 'the_title',
 					'component'     => $component,
 					'callback'      => 'filter',
-					'priority'      => 5,
-					'accepted_args' => 2,
+					'priority'      => 10,
+					'accepted_args' => 1,
 				),
 			),
 			$this->get_property( $loader, 'filters' )

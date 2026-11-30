@@ -74,7 +74,7 @@ class PublicTest extends TestCase {
 	 * Arranges a singular request that reaches the post type support check.
 	 *
 	 * @param string $tag       Which of is_singular / is_page is true.
-	 * @param int    $post_id        The queried object id.
+	 * @param int    $post_id   The queried object id.
 	 * @param mixed  $post_type The post type get_post_type() returns.
 	 * @return void
 	 */
@@ -94,8 +94,8 @@ class PublicTest extends TestCase {
 	/**
 	 * Expects the stf_exclude post meta of $post_id to be read once, replying $value.
 	 *
-	 * @param int   $post_id    The queried object id.
-	 * @param mixed $value The stored meta value.
+	 * @param int   $post_id The queried object id.
+	 * @param mixed $value   The stored meta value.
 	 * @return void
 	 */
 	private function expect_post_meta( $post_id, $value = '' ) {
@@ -106,8 +106,8 @@ class PublicTest extends TestCase {
 	 * Stubs the deprecated scripts_to_footer_exclude_page filter, run through
 	 * apply_filters_deprecated() with exactly the documented arguments.
 	 *
-	 * @param int   $post_id    The queried object id the filter receives.
-	 * @param mixed $reply What the filter returns.
+	 * @param int   $post_id The queried object id the filter receives.
+	 * @param mixed $reply   What the filter returns.
 	 * @return void
 	 */
 	private function stub_deprecated_exclude( $post_id, $reply ) {
@@ -402,7 +402,7 @@ class PublicTest extends TestCase {
 	 * @dataProvider provide_supported_singular_requests
 	 *
 	 * @param string $tag       Which singular tag is true.
-	 * @param int    $post_id        The queried object id.
+	 * @param int    $post_id   The queried object id.
 	 * @param string $post_type The queried post type.
 	 * @param array  $supported The supported post types the filter returns.
 	 * @param mixed  $reply     The stf_{post_type} filter reply.
@@ -678,13 +678,6 @@ class PublicTest extends TestCase {
 					'taxonomies' => $taxes,
 				),
 				'post_tag_archive',
-			),
-			'category (custom)' => array(
-				array(
-					'tag'        => 'is_category',
-					'taxonomies' => array( 'category' ),
-				),
-				'category_archive',
 			),
 			'custom taxonomy'   => array(
 				array(

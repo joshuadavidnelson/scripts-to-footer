@@ -47,29 +47,6 @@ class ScriptsToFooterTest extends TestCase {
 	}
 
 	/**
-	 * Stubs $name to record the arguments of each call and return true.
-	 *
-	 * @param string $name The function name.
-	 * @return ArrayObject The argument lists, one per call, in call order.
-	 */
-	private function record_calls( $name ) {
-		$calls = new ArrayObject();
-
-		WP_Mock::userFunction(
-			$name,
-			array(
-				'return' => function ( ...$args ) use ( $calls ) {
-					$calls[] = $args;
-
-					return true;
-				},
-			)
-		);
-
-		return $calls;
-	}
-
-	/**
 	 * Construction queues exactly the documented hooks.
 	 *
 	 * @covers Scripts_To_Footer::__construct
@@ -115,12 +92,13 @@ class ScriptsToFooterTest extends TestCase {
 			$summarize( $this->get_property( $loader, 'filters' ) )
 		);
 
-		// The same Admin instance serves all of its hooks.
-		$actions = $this->get_property( $loader, 'actions' );
-		$filters = $this->get_property( $loader, 'filters' );
-		$this->assertSame( $actions[0]['component'], $actions[1]['component'] );
-		$this->assertSame( $actions[0]['component'], $filters[0]['component'] );
-		$this->assertSame( $actions[0]['component'], $filters[1]['component'] );
+		// One instance per component serves all of its hooks: Public must share header_scripts
+		// between set_header_scripts() and print_head_scripts().
+		$components = array_merge(
+			array_column( $this->get_property( $loader, 'actions' ), 'component' ),
+			array_column( $this->get_property( $loader, 'filters' ), 'component' )
+		);
+		$this->assertCount( 3, array_unique( array_map( 'spl_object_id', $components ) ) );
 	}
 
 	/**
@@ -246,15 +224,29 @@ class ScriptsToFooterTest extends TestCase {
 	}
 
 	/**
+	 * Stored version values that mean "no version recorded yet".
+	 *
+	 * @return array
+	 */
+	public static function provide_unset_versions() {
+		return array(
+			'option missing' => array( false ),
+			'empty string'   => array( '' ),
+		);
+	}
+
+	/**
 	 * With no stored version only the current version is saved.
 	 *
+	 * @dataProvider provide_unset_versions
 	 * @covers Scripts_To_Footer::upgrade_check
 	 *
+	 * @param mixed $stored The stored version value.
 	 * @return void
 	 */
-	public function test_upgrade_check_first_install_saves_version_only() {
+	public function test_upgrade_check_first_install_saves_version_only( $stored ) {
 		$this->stub_admin_constructor();
-		$this->expect_function_strict( 'get_option', array( 'stf_version', false ), false );
+		$this->expect_function_strict( 'get_option', array( 'stf_version', false ), $stored );
 		$this->expect_function_strict( 'update_option', array( 'stf_version', STF_VERSION, false ), true );
 
 		new Scripts_To_Footer();
@@ -270,17 +262,10 @@ class ScriptsToFooterTest extends TestCase {
 	public function test_upgrade_check_older_version_records_previous() {
 		$this->stub_admin_constructor();
 		$this->expect_function_strict( 'get_option', array( 'stf_version', false ), '0.6.0' );
-		$updates = $this->record_calls( 'update_option' );
+		$this->expect_function_strict( 'update_option', array( 'stf_previous_version', '0.6.0', false ), true );
+		$this->expect_function_strict( 'update_option', array( 'stf_version', STF_VERSION, false ), true );
 
 		new Scripts_To_Footer();
-
-		$this->assertSame(
-			array(
-				array( 'stf_previous_version', '0.6.0', false ),
-				array( 'stf_version', STF_VERSION, false ),
-			),
-			$updates->getArrayCopy()
-		);
 	}
 
 	/**
