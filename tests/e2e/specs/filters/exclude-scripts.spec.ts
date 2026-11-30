@@ -123,4 +123,39 @@ test.describe( 'stf_exclude_scripts filter', () => {
 			} );
 		}
 	} );
+
+	test.describe( 'unusual values', () => {
+		test( 'a string instead of an array keeps nothing in the head', async ( { requestUtils, baseURL } ) => {
+			await setFilterOverrides( requestUtils, { stf_exclude_scripts: { set: 'stf-test-header' } } );
+
+			expectMovedToFooter( await fetchPlacement( baseURL, baseline.postLink ) );
+		} );
+
+		test( 'non-string entries are skipped and string entries still kept', async ( { requestUtils, baseURL } ) => {
+			await setFilterOverrides( requestUtils, { stf_exclude_scripts: { append: [ 123, null, [ 'x' ], 'stf-test-header' ] } } );
+
+			const placement = await fetchPlacement( baseURL, baseline.postLink );
+			expectInHead( placement, [ 'stf-test-header' ] );
+			expectInFooter( placement, [ ...HEADER_HANDLES.filter( ( h ) => h !== 'stf-test-header' ), FOOTER_HANDLE ] );
+			expectNoDuplicates( placement );
+		} );
+
+		test( 'keeping a dependency keeps only it, not its dependents', async ( { requestUtils, baseURL } ) => {
+			await setFilterOverrides( requestUtils, { stf_exclude_scripts: { append: [ 'stf-test-dep-a' ] } } );
+
+			const placement = await fetchPlacement( baseURL, baseline.postLink );
+			expectInHead( placement, [ 'stf-test-dep-a' ] );
+			expectInFooter( placement, [ 'stf-test-dep-b', 'stf-test-chain', FOOTER_HANDLE ] );
+			expectNoDuplicates( placement );
+			expectOrderingIntact( placement );
+		} );
+
+		test( 'a registered but not enqueued handle is printed nowhere', async ( { requestUtils, baseURL } ) => {
+			await setFilterOverrides( requestUtils, { stf_exclude_scripts: { append: [ 'stf-test-registered' ] } } );
+
+			const placement = await fetchPlacement( baseURL, baseline.postLink );
+			expect( [ ...placement.headIds, ...placement.bodyIds ] ).not.toContain( 'stf-test-registered-js' );
+			expectMovedToFooter( placement );
+		} );
+	} );
 } );

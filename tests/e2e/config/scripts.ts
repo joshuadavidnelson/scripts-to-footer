@@ -49,6 +49,8 @@ export interface ScriptPlacement {
 	headIds: string[];
 	/** Every `<script id>` after `</head>`, in document order. */
 	bodyIds: string[];
+	/** Every `<link rel="stylesheet" id>` before `</head>`, in document order. */
+	headStyleIds: string[];
 	html: string;
 }
 
@@ -80,6 +82,28 @@ export function scriptIds( html: string ): string[] {
 	return ids;
 }
 
+/** A `<link …>` tag, with quoted attribute values consumed whole. */
+const LINK_TAG = /<link\b((?:[^>"']|"[^"]*"|'[^']*')*)>/gi;
+
+/**
+ * Every stylesheet `<link id>` in `html`, in document order.
+ *
+ * @param html HTML fragment.
+ */
+export function styleIds( html: string ): string[] {
+	const ids: string[] = [];
+	for ( const tag of html.matchAll( LINK_TAG ) ) {
+		if ( ! /(?:^|\s)rel\s*=\s*["']?stylesheet/i.test( tag[ 1 ] ) ) {
+			continue;
+		}
+		const id = ID_ATTR.exec( tag[ 1 ] );
+		if ( id ) {
+			ids.push( id[ 1 ] ?? id[ 2 ] ?? id[ 3 ] );
+		}
+	}
+	return ids;
+}
+
 /**
  * Parse an HTML document into a {@link ScriptPlacement}.
  *
@@ -96,6 +120,7 @@ export function parsePlacement( url: string, status: number, html: string ): Scr
 		status,
 		headIds: scriptIds( html.slice( 0, index ) ),
 		bodyIds: scriptIds( html.slice( index ) ),
+		headStyleIds: styleIds( html.slice( 0, index ) ),
 		html,
 	};
 }
@@ -184,10 +209,12 @@ export function expectOrderingIntact( placement: ScriptPlacement ): void {
 
 	// Presence first: indexOf() of a missing id is -1, which would make every
 	// "printed before" comparison below pass vacuously.
-	for ( const id of [ 'stf-test-inline-js-before', 'stf-test-inline-js', 'stf-test-dep-a-js', 'stf-test-dep-b-js', 'stf-test-chain-js' ] ) {
+	for ( const id of [ 'stf-test-inline-js-before', 'stf-test-inline-js', 'stf-test-inline-js-after', 'stf-test-header-js-extra', 'stf-test-header-js', 'stf-test-dep-a-js', 'stf-test-dep-b-js', 'stf-test-chain-js' ] ) {
 		expect( all, `${ id } printed on ${ placement.url }` ).toContain( id );
 	}
 	expect( at( 'stf-test-inline-js' ) - at( 'stf-test-inline-js-before' ), 'inline before-script directly precedes its handle' ).toBe( 1 );
+	expect( at( 'stf-test-inline-js-after' ) - at( 'stf-test-inline-js' ), 'inline after-script directly follows its handle' ).toBe( 1 );
+	expect( at( 'stf-test-header-js' ) - at( 'stf-test-header-js-extra' ), 'localized data directly precedes its handle' ).toBe( 1 );
 	expect( at( 'stf-test-dep-a-js' ) ).toBeLessThan( at( 'stf-test-dep-b-js' ) );
 	expect( at( 'stf-test-dep-b-js' ) ).toBeLessThan( at( 'stf-test-chain-js' ) );
 }
@@ -201,7 +228,10 @@ export function expectOrderingIntact( placement: ScriptPlacement ): void {
  */
 export function expectMovedToFooter( placement: ScriptPlacement ): void {
 	expectInFooter( placement, [ ...HEADER_HANDLES, FOOTER_HANDLE ] );
-	expect( placement.bodyIds, 'inline before-script follows its handle to the footer' ).toContain( 'stf-test-inline-js-before' );
+	for ( const id of [ 'stf-test-inline-js-before', 'stf-test-inline-js-after', 'stf-test-header-js-extra' ] ) {
+		expect( placement.bodyIds, `${ id } follows its handle to the footer` ).toContain( id );
+	}
+	expectStylesInHead( placement );
 	expectNoDuplicates( placement );
 	expectOrderingIntact( placement );
 }
@@ -215,7 +245,20 @@ export function expectMovedToFooter( placement: ScriptPlacement ): void {
 export function expectLeftInHead( placement: ScriptPlacement ): void {
 	expectInHead( placement, HEADER_HANDLES );
 	expectInFooter( placement, [ FOOTER_HANDLE ] );
-	expect( placement.headIds, 'inline before-script stays with its handle in <head>' ).toContain( 'stf-test-inline-js-before' );
+	for ( const id of [ 'stf-test-inline-js-before', 'stf-test-inline-js-after', 'stf-test-header-js-extra' ] ) {
+		expect( placement.headIds, `${ id } stays with its handle in <head>` ).toContain( id );
+	}
+	expectStylesInHead( placement );
 	expectNoDuplicates( placement );
 	expectOrderingIntact( placement );
+}
+
+/**
+ * Assert the fixture stylesheet printed before `</head>`: the plugin moves
+ * scripts only.
+ *
+ * @param placement Result of {@link getPlacement}.
+ */
+export function expectStylesInHead( placement: ScriptPlacement ): void {
+	expect( placement.headStyleIds, `stf-test-style-css should print in <head> of ${ placement.url }` ).toContain( 'stf-test-style-css' );
 }
