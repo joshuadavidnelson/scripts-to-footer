@@ -25,7 +25,7 @@
 		"isomorphic-git": "^1.38.6"
 	},
 	"devDependencies": {
-		"@types/node": "^24.19.2",
-		"@wordpress/env": "^12.1.0"
+		"@types/node": "^24.19.4",
+		"@wordpress/env": "^12.2.0"
 	}
 }
