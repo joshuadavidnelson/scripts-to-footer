@@ -22,9 +22,10 @@ import { debugLogSize, pluginDiagnostics, readDebugLogSince } from '../../config
  * current write it to debug.log (WP_DEBUG and WP_DEBUG_LOG on). Update this
  * one pattern if the wording changes.
  *
- * It is raised from wp-includes/functions.php, not from the plugin's files,
- * so the per-test debug-log check (config/test.ts) does not count it and no
- * `allowedPluginDiagnostics` entry is needed; the first test asserts that.
+ * Core raises it from wp-includes/functions.php, but it names one of the
+ * plugin's hooks, so the per-test debug-log check (config/test.ts) counts
+ * it: the tests that hook a callback allow it explicitly, and the tests that
+ * don't must not log it.
  */
 const DEPRECATION =
 	/PHP Deprecated: {1,2}Hook scripts_to_footer_exclude_page is (?:<strong>)?deprecated(?:<\/strong>)? since version 0\.6\.0! Use stf_\{\$post_type\} instead\./;
@@ -72,32 +73,37 @@ test.describe( 'scripts_to_footer_exclude_page (deprecated)', () => {
 		expect( await fetchPostAndLog( requestUtils, baseURL, false ) ).not.toMatch( DEPRECATION );
 	} );
 
-	for ( const value of TRUTHY ) {
-		test( `${ JSON.stringify( value ) } excludes the post and core logs the deprecation`, async ( { requestUtils, baseURL } ) => {
-			await setFilterOverrides( requestUtils, { scripts_to_footer_exclude_page: { set: value } } );
+	test.describe( 'with a callback hooked', () => {
+		test.use( { allowedPluginDiagnostics: [ DEPRECATION ] } );
 
-			const log = await fetchPostAndLog( requestUtils, baseURL, true );
-			expect( log ).toMatch( DEPRECATION );
-			// Core names its own file, so the per-test check leaves it alone.
-			expect( pluginDiagnostics( log ) ).toEqual( [] );
-		} );
-	}
+		for ( const value of TRUTHY ) {
+			test( `${ JSON.stringify( value ) } excludes the post and core logs the deprecation`, async ( { requestUtils, baseURL } ) => {
+				await setFilterOverrides( requestUtils, { scripts_to_footer_exclude_page: { set: value } } );
 
-	for ( const value of FALSY ) {
-		test( `${ JSON.stringify( value ) } does not exclude, but core still logs the deprecation`, async ( { requestUtils, baseURL } ) => {
-			await setFilterOverrides( requestUtils, { scripts_to_footer_exclude_page: { set: value } } );
+				const log = await fetchPostAndLog( requestUtils, baseURL, true );
+				expect( log ).toMatch( DEPRECATION );
+				// The per-test check counts this notice as the plugin's, which is
+				// why this block allows it.
+				expect( pluginDiagnostics( log ) ).toEqual( [ expect.stringMatching( DEPRECATION ) ] );
+			} );
+		}
 
+		for ( const value of FALSY ) {
+			test( `${ JSON.stringify( value ) } does not exclude, but core still logs the deprecation`, async ( { requestUtils, baseURL } ) => {
+				await setFilterOverrides( requestUtils, { scripts_to_footer_exclude_page: { set: value } } );
+
+				expect( await fetchPostAndLog( requestUtils, baseURL, false ) ).toMatch( DEPRECATION );
+			} );
+		}
+
+		test( 'is not consulted when the post\'s stf_exclude meta already excludes it', async ( { requestUtils, baseURL } ) => {
+			await setFilterOverrides( requestUtils, { scripts_to_footer_exclude_page: { set: false } } );
+			// Control, same test: with the meta unset the hooked filter runs and logs.
 			expect( await fetchPostAndLog( requestUtils, baseURL, false ) ).toMatch( DEPRECATION );
+
+			await setExcludeMeta( requestUtils, baseline.postId, 1 );
+
+			expect( await fetchPostAndLog( requestUtils, baseURL, true ) ).not.toMatch( DEPRECATION );
 		} );
-	}
-
-	test( 'is not consulted when the post\'s stf_exclude meta already excludes it', async ( { requestUtils, baseURL } ) => {
-		await setFilterOverrides( requestUtils, { scripts_to_footer_exclude_page: { set: false } } );
-		// Control, same test: with the meta unset the hooked filter runs and logs.
-		expect( await fetchPostAndLog( requestUtils, baseURL, false ) ).toMatch( DEPRECATION );
-
-		await setExcludeMeta( requestUtils, baseline.postId, 1 );
-
-		expect( await fetchPostAndLog( requestUtils, baseURL, true ) ).not.toMatch( DEPRECATION );
 	} );
 } );

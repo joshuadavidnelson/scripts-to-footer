@@ -27,6 +27,10 @@ export type JsonValue =
 interface FilterOverridePriority {
 	/** `add_filter()` priority; defaults to 10. */
 	priority?: number;
+	/** Defer the `add_filter()` call until this action fires (e.g. `template_redirect`). */
+	on?: string;
+	/** Priority of the deferral action; defaults to 10. */
+	on_priority?: number;
 }
 
 /** Return `set` verbatim, in place of the incoming value. */

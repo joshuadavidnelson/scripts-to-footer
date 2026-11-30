@@ -111,4 +111,46 @@ test.describe( 'stf_{type} filters', () => {
 		expectMovedToFooter( await fetchPlacement( baseURL, baseline.urls.cptArchive ) );
 		expectMovedToFooter( await fetchPlacement( baseURL, baseline.postLink ) );
 	} );
+
+	test.describe( 'precedence over the per-view options', () => {
+		/** Every view, including the opted-in CPT and taxonomy archives. */
+		const MATRIX_VIEWS: View[] = [
+			...VIEWS,
+			{ type: `${ CPT }_archive`, url: ( b ) => b.urls.cptArchive },
+			{ type: `${ TAX }_archive`, url: ( b ) => b.urls.taxArchive },
+		];
+
+		/** Priorities a site's callback might use, around the plugin's own. */
+		const PRIORITIES = [ 0, 1, 10, 99 ];
+
+		const OPT_IN = {
+			scripts_to_footer_post_types: { append: [ CPT ] },
+			scripts_to_footer_taxonomies: { append: [ TAX ] },
+		};
+
+		for ( const view of MATRIX_VIEWS ) {
+			test( `stf_${ view.type } true beats a checked stf_exclude_${ view.type } at every priority`, async ( { requestUtils, baseURL } ) => {
+				await setPluginOptions( requestUtils, { [ `stf_exclude_${ view.type }` ]: 1 } );
+				await setFilterOverrides( requestUtils, OPT_IN );
+				// Control, same test: the option alone keeps the view in the head.
+				expectLeftInHead( await fetchPlacement( baseURL, view.url( baseline ), view.status ?? 200 ) );
+
+				for ( const priority of PRIORITIES ) {
+					await setFilterOverrides( requestUtils, { ...OPT_IN, [ `stf_${ view.type }` ]: { set: true, priority } } );
+					await test.step( `priority ${ priority }`, async () => {
+						expectMovedToFooter( await fetchPlacement( baseURL, view.url( baseline ), view.status ?? 200 ) );
+					} );
+				}
+			} );
+
+			test( `stf_${ view.type } false at priority 99 excludes with the option unchecked`, async ( { requestUtils, baseURL } ) => {
+				await setFilterOverrides( requestUtils, OPT_IN );
+				// Control, same test: opted in and unchecked, the view moves.
+				expectMovedToFooter( await fetchPlacement( baseURL, view.url( baseline ), view.status ?? 200 ) );
+
+				await setFilterOverrides( requestUtils, { ...OPT_IN, [ `stf_${ view.type }` ]: { set: false, priority: 99 } } );
+				expectLeftInHead( await fetchPlacement( baseURL, view.url( baseline ), view.status ?? 200 ) );
+			} );
+		}
+	} );
 } );

@@ -4,7 +4,9 @@
  *
  * Every test fails if, while it ran (its beforeEach/afterEach hooks
  * included), the plugin's own files logged a PHP fatal error, warning,
- * notice or deprecation. Core, theme and other code is ignored.
+ * notice or deprecation, or core logged one about a plugin hook, function or
+ * class (see `pluginDiagnostics()` in debug-log.ts). Other core, theme and
+ * plugin entries are ignored.
  *
  * A test that expects one of the plugin's notices lists it explicitly:
  *
@@ -40,7 +42,7 @@ export const test = base.extend< DebugLogFixtures >( {
 			if ( found.length > 0 ) {
 				await testInfo.attach( 'plugin-diagnostics.log', { body: found.join( '\n' ), contentType: 'text/plain' } );
 			}
-			expect( found, 'PHP diagnostics logged from the plugin\'s files during this test' ).toEqual( [] );
+			expect( found, 'PHP diagnostics from or about the plugin logged during this test' ).toEqual( [] );
 		},
 		{ auto: true },
 	],
