@@ -409,6 +409,28 @@ class AdminSettingsTest extends TestCase {
 	}
 
 	/**
+	 * A supported post type that is not registered is skipped, without touching the checkbox list.
+	 *
+	 * @return void
+	 */
+	public function test_post_type_archives_field_skips_unregistered_type() {
+		$this->stub_post_types( array( 'ghost', 'page' ) );
+		$this->expect_function_strict( 'checked', array( 0, 1, false ), '' );
+		$this->stub_marked( 'esc_attr', 'ESC' );
+		$this->stub_marked( 'esc_html', 'HTML' );
+		$this->expect_function_strict( 'get_post_type_object', array( 'ghost' ), null );
+		$this->expect_function_strict( 'get_post_type_object', array( 'page' ), (object) array( 'labels' => (object) array( 'singular_name' => 'Page' ) ) );
+
+		$this->expectOutputString(
+			'<ul>'
+			. '<li><input type="checkbox" id="ESC(stf_exclude_page_archive)" name="ESC(scripts-to-footer[stf_exclude_page_archive])"  value="1"><label for="ESC(stf_exclude_page_archive)">HTML(Page) </label></li>'
+			. '</ul>'
+		);
+
+		( new STF_Admin_Settings() )->stf_post_type_archives();
+	}
+
+	/**
 	 * The taxonomy archives field prints one list item per supported taxonomy.
 	 *
 	 * @return void
@@ -439,6 +461,28 @@ class AdminSettingsTest extends TestCase {
 		);
 
 		$settings->stf_taxonomy_archives();
+	}
+
+	/**
+	 * A supported taxonomy that is not registered is skipped, without touching the checkbox list.
+	 *
+	 * @return void
+	 */
+	public function test_taxonomy_archives_field_skips_unregistered_taxonomy() {
+		$this->stub_taxonomies( array( 'ghost', 'category' ) );
+		$this->expect_function_strict( 'checked', array( 0, 1, false ), '' );
+		$this->stub_marked( 'esc_attr', 'ESC' );
+		$this->stub_marked( 'esc_html', 'HTML' );
+		$this->expect_function_strict( 'get_taxonomy', array( 'ghost' ), false );
+		$this->expect_function_strict( 'get_taxonomy', array( 'category' ), (object) array( 'labels' => (object) array( 'singular_name' => 'Category' ) ) );
+
+		$this->expectOutputString(
+			'<ul>'
+			. '<li><input type="checkbox" id="ESC(stf_exclude_category_archive)" name="ESC(scripts-to-footer[stf_exclude_category_archive])"  value="1"><label for="ESC(stf_exclude_category_archive)">HTML(Category) </label></li>'
+			. '</ul>'
+		);
+
+		( new STF_Admin_Settings() )->stf_taxonomy_archives();
 	}
 
 	/**
