@@ -18,9 +18,9 @@ import {
 	FOOTER_HANDLE,
 } from '../../config/scripts';
 import { fetchPlacement } from '../../config/front';
-import { ensureBaseline, resetSite, CPT, EMPTY_CPT, TAX } from '../../config/seed';
+import { ensureBaseline, resetBaselineMeta, resetSite, useStaticFrontPage, CPT, EMPTY_CPT, TAX } from '../../config/seed';
 import type { Baseline } from '../../config/seed';
-import { setPluginOptions } from '../../config/plugin-state';
+import { setExcludeMeta, setPluginOptions } from '../../config/plugin-state';
 import { setFilterOverrides } from '../../config/filter-overrides';
 
 interface View {
@@ -127,6 +127,51 @@ test.describe( 'Exclusion options', () => {
 			expectLeftInHead( await fetchPlacement( baseURL, baseline.urls.taxArchive ) );
 			expectMovedToFooter( await fetchPlacement( baseURL, baseline.urls.cptArchive ) );
 			expectMovedToFooter( await fetchPlacement( baseURL, baseline.itemLink ) );
+			expectMovedToFooter( await fetchPlacement( baseURL, baseline.postLink ) );
+		} );
+	} );
+
+	test.describe( 'with a static front page and a posts page', () => {
+		// The front page is a singular page; the posts page is the `home` view.
+		test.beforeEach( async ( { requestUtils } ) => {
+			await useStaticFrontPage( requestUtils, baseline );
+		} );
+
+		test.afterEach( async ( { requestUtils } ) => {
+			await resetBaselineMeta( requestUtils, baseline );
+		} );
+
+		test( 'both move by default (control)', async ( { baseURL } ) => {
+			expectMovedToFooter( await fetchPlacement( baseURL, baseline.urls.home ) );
+			expectMovedToFooter( await fetchPlacement( baseURL, baseline.blogPageLink ) );
+		} );
+
+		test( 'stf_exclude_home applies to the posts page, not the front page', async ( { requestUtils, baseURL } ) => {
+			await setPluginOptions( requestUtils, { stf_exclude_home: 1 } );
+
+			expectMovedToFooter( await fetchPlacement( baseURL, baseline.urls.home ) );
+			expectLeftInHead( await fetchPlacement( baseURL, baseline.blogPageLink ) );
+		} );
+
+		test( 'stf_page false applies to the front page, not the posts page', async ( { requestUtils, baseURL } ) => {
+			await setFilterOverrides( requestUtils, { stf_page: false } );
+
+			expectLeftInHead( await fetchPlacement( baseURL, baseline.urls.home ) );
+			expectMovedToFooter( await fetchPlacement( baseURL, baseline.blogPageLink ) );
+		} );
+
+		test( 'the front page\'s stf_exclude meta keeps the front page in the head', async ( { requestUtils, baseURL } ) => {
+			await setExcludeMeta( requestUtils, baseline.pageId, 1 );
+
+			expectLeftInHead( await fetchPlacement( baseURL, baseline.urls.home ) );
+			expectMovedToFooter( await fetchPlacement( baseURL, baseline.blogPageLink ) );
+		} );
+
+		test( 'stf_home false applies to the posts page only', async ( { requestUtils, baseURL } ) => {
+			await setFilterOverrides( requestUtils, { stf_home: false } );
+
+			expectLeftInHead( await fetchPlacement( baseURL, baseline.blogPageLink ) );
+			expectMovedToFooter( await fetchPlacement( baseURL, baseline.urls.home ) );
 			expectMovedToFooter( await fetchPlacement( baseURL, baseline.postLink ) );
 		} );
 	} );

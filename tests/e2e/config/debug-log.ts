@@ -24,6 +24,16 @@ export const PLUGIN_PATH = '/plugins/scripts-to-footer/';
  */
 const DIAGNOSTIC = /^PHP (?:Fatal error|Parse error|Warning|Notice|Deprecated|Strict Standards|User (?:Error|Warning|Notice|Deprecated))/;
 
+/**
+ * A core notice about one of the plugin's own identifiers: core reports
+ * `_deprecated_hook()`, `_deprecated_function()`, `_doing_it_wrong()` and the
+ * like from wp-includes/, naming the hook, function, class or method, so the
+ * entry carries no plugin path. Matches e.g. "Hook scripts_to_footer_… is
+ * deprecated", "Function stf_… was called incorrectly", "Class STF_… is
+ * deprecated" and namespaced `ScriptsToFooter\…` names.
+ */
+export const STF_IDENTIFIER = /\b(?:Hook|Function|Class|Method)\s+(?:<\w+>)?(?:stf_|scripts_to_footer_|STF_|Scripts_To_Footer|ScriptsToFooter\\)/;
+
 /** The `[28-Nov-2026 10:00:00 UTC] ` prefix PHP puts on each entry. */
 const TIMESTAMP = /^\[[^\]]*\] /;
 
@@ -81,10 +91,16 @@ export function logEntries( log: string ): string[] {
 }
 
 /**
- * The PHP diagnostics in `log` that the plugin's own files raised: entries at
- * a level in {@link DIAGNOSTIC} whose text (including a stack trace) names
- * {@link PLUGIN_PATH}. Core, theme, fixture and other-plugin entries are
- * ignored, as are entries matching an `allowed` pattern.
+ * The PHP diagnostics in `log` that belong to the plugin: entries at a level
+ * in {@link DIAGNOSTIC} that either
+ *
+ * - name {@link PLUGIN_PATH} anywhere in their text (raised from the plugin's
+ *   files, or a stack trace through them), or
+ * - are core's notice about one of the plugin's identifiers
+ *   ({@link STF_IDENTIFIER}), wherever core raised it.
+ *
+ * Other core, theme, fixture and other-plugin entries are ignored, as are
+ * entries matching an `allowed` pattern.
  *
  * @param log     Debug log text.
  * @param allowed Patterns for entries a test expects and accepts.
@@ -93,7 +109,7 @@ export function pluginDiagnostics( log: string, allowed: readonly RegExp[] = [] 
 	return logEntries( log ).filter(
 		( entry ) =>
 			DIAGNOSTIC.test( entry ) &&
-			entry.includes( PLUGIN_PATH ) &&
+			( entry.includes( PLUGIN_PATH ) || STF_IDENTIFIER.test( entry ) ) &&
 			! allowed.some( ( pattern ) => pattern.test( entry ) )
 	);
 }

@@ -89,4 +89,38 @@ test.describe( 'stf_exclude_scripts filter', () => {
 		expectInFooter( post, [ 'stf-test-inline', 'jquery-core', FOOTER_HANDLE ] );
 		expectInHead( post, [ 'stf-test-chain', 'stf-test-header' ] );
 	} );
+
+	test.describe( 'beats the stf_jquery_header option', () => {
+		// The option seeds the filter's incoming value, so any callback, at
+		// any priority, has the last word on jQuery.
+		for ( const priority of [ 1, 10, 99 ] ) {
+			test( `removing jquery at priority ${ priority } moves jQuery to the footer`, async ( { requestUtils, baseURL } ) => {
+				await setPluginOptions( requestUtils, { stf_jquery_header: 1 } );
+				// Control, same test: the option alone keeps jQuery in the head.
+				expectInHead( await fetchPlacement( baseURL, baseline.postLink ), [ 'jquery-core', 'jquery-migrate' ] );
+
+				await setFilterOverrides( requestUtils, { stf_exclude_scripts: { remove: [ 'jquery' ], priority } } );
+
+				expectMovedToFooter( await fetchPlacement( baseURL, baseline.postLink ) );
+			} );
+
+			test( `an empty list at priority ${ priority } moves jQuery to the footer`, async ( { requestUtils, baseURL } ) => {
+				await setPluginOptions( requestUtils, { stf_jquery_header: 1 } );
+				await setFilterOverrides( requestUtils, { stf_exclude_scripts: { set: [], priority } } );
+
+				expectMovedToFooter( await fetchPlacement( baseURL, baseline.postLink ) );
+			} );
+
+			test( `replacing the list at priority ${ priority } keeps only the new handle in the head`, async ( { requestUtils, baseURL } ) => {
+				await setPluginOptions( requestUtils, { stf_jquery_header: 1 } );
+				await setFilterOverrides( requestUtils, { stf_exclude_scripts: { set: [ 'stf-test-header' ], priority } } );
+
+				const placement = await fetchPlacement( baseURL, baseline.postLink );
+				expectInHead( placement, [ 'stf-test-header' ] );
+				expectInFooter( placement, [ ...HEADER_HANDLES.filter( ( h ) => h !== 'stf-test-header' ), FOOTER_HANDLE ] );
+				expectNoDuplicates( placement );
+				expectOrderingIntact( placement );
+			} );
+		}
+	} );
 } );

@@ -12,7 +12,10 @@
  *   { "append": [ ... ] }      -> array_merge()'d onto the incoming array value
  *   { "remove": [ ... ] }      -> array_diff()'d from the incoming array value
  *
- * Each object form takes an optional "priority" (default 10). Note that the
+ * Each object form takes an optional "priority" (default 10), and an optional
+ * "on" hook name (with "on_priority", default 10): the add_filter() call is
+ * then deferred until that action fires, to model code that registers its
+ * filters late (e.g. on `wp` or `template_redirect`). Note that the
  * plugin hooks its own `stf_includes()` onto `stf_include` at priority 10 and
  * ignores the incoming value, so an `stf_include` override needs a later
  * priority to win.
@@ -60,8 +63,8 @@ add_action( 'init', 'stf_test_filters_register_settings' );
  * Resolve a decoded override spec into a mode/value/priority triple.
  *
  * @param mixed $spec Decoded override spec.
- * @return array{mode: string, value: mixed, priority: int}|null Null for an
- *                     object with none of the recognized keys.
+ * @return array{mode: string, value: mixed, priority: int, on: string, on_priority: int}|null
+ *         Null for an object with none of the recognized keys.
  */
 function stf_test_filters_resolve_spec( $spec ) {
 
@@ -85,12 +88,19 @@ function stf_test_filters_resolve_spec( $spec ) {
 		if ( isset( $spec['priority'] ) ) {
 			$priority = (int) $spec['priority'];
 		}
+
+		if ( isset( $spec['on'] ) && is_string( $spec['on'] ) && '' !== $spec['on'] ) {
+			$on          = $spec['on'];
+			$on_priority = isset( $spec['on_priority'] ) ? (int) $spec['on_priority'] : 10;
+		}
 	}
 
 	return array(
-		'mode'     => $mode,
-		'value'    => $value,
-		'priority' => $priority,
+		'mode'        => $mode,
+		'value'       => $value,
+		'priority'    => $priority,
+		'on'          => isset( $on ) ? $on : '',
+		'on_priority' => isset( $on_priority ) ? $on_priority : 10,
 	);
 }
 
@@ -127,24 +137,31 @@ function stf_test_filters_register_overrides() {
 			continue;
 		}
 
-		add_filter(
-			$hook,
-			static function ( ...$args ) use ( $resolved ) {
-				$incoming = isset( $args[0] ) ? $args[0] : null;
+		$callback = static function ( ...$args ) use ( $resolved ) {
+			$incoming = isset( $args[0] ) ? $args[0] : null;
 
-				if ( 'append' === $resolved['mode'] ) {
-					return array_values( array_unique( array_merge( (array) $incoming, (array) $resolved['value'] ) ) );
-				}
+			if ( 'append' === $resolved['mode'] ) {
+				return array_values( array_unique( array_merge( (array) $incoming, (array) $resolved['value'] ), SORT_REGULAR ) );
+			}
 
-				if ( 'remove' === $resolved['mode'] ) {
-					return array_values( array_diff( (array) $incoming, (array) $resolved['value'] ) );
-				}
+			if ( 'remove' === $resolved['mode'] ) {
+				return array_values( array_diff( (array) $incoming, (array) $resolved['value'] ) );
+			}
 
-				return $resolved['value'];
-			},
-			$resolved['priority'],
-			10
-		);
+			return $resolved['value'];
+		};
+
+		$register = static function () use ( $hook, $callback, $resolved ) {
+			add_filter( $hook, $callback, $resolved['priority'], 10 );
+		};
+
+		// The prefix guard above applies to the filter name; the deferral hook
+		// only decides when the filter is added.
+		if ( '' !== $resolved['on'] ) {
+			add_action( $resolved['on'], $register, $resolved['on_priority'] );
+		} else {
+			$register();
+		}
 	}
 }
 stf_test_filters_register_overrides();
