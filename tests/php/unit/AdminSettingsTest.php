@@ -40,15 +40,11 @@ class AdminSettingsTest extends TestCase {
 	}
 
 	/**
-	 * The admin page loads options and prints the form pieces in order.
+	 * Stubs the form pieces the settings page prints, each marking its place in the output.
 	 *
 	 * @return void
 	 */
-	public function test_create_admin_page() {
-		$settings = new STF_Admin_Settings();
-		$stored   = array( 'stf_exclude_home' => 1 );
-
-		$this->expect_function_strict( 'get_option', array( 'scripts-to-footer', array() ), $stored );
+	private function stub_form_pieces() {
 		WP_Mock::userFunction(
 			'settings_fields',
 			array(
@@ -78,12 +74,57 @@ class AdminSettingsTest extends TestCase {
 				},
 			)
 		);
+	}
+
+	/**
+	 * The admin page loads options and prints the form pieces in order.
+	 *
+	 * @return void
+	 */
+	public function test_create_admin_page() {
+		$settings = new STF_Admin_Settings();
+		$stored   = array( 'stf_exclude_home' => 1 );
+
+		$this->expect_function_strict( 'get_option', array( 'scripts-to-footer', array() ), $stored );
+		$this->stub_form_pieces();
 
 		$this->expectOutputRegex( '#<div class="wrap">\s*<h2>Scripts to Footer Settings</h2>\s*<form method="post" action="options.php">\s*\[fields\]\[sections\]\[submit\]\s*</form>\s*</div>#' );
 
 		$settings->create_admin_page();
 
 		$this->assertSame( $stored, $this->get_property( $settings, 'options' ) );
+	}
+
+	/**
+	 * Provides stored option values that are not an array.
+	 *
+	 * @return array
+	 */
+	public static function provide_non_array_stored_options() {
+		return array(
+			'string'  => array( 'junk' ),
+			'false'   => array( false ),
+			'integer' => array( 1 ),
+		);
+	}
+
+	/**
+	 * A stored option that is not an array is treated as empty.
+	 *
+	 * @dataProvider provide_non_array_stored_options
+	 *
+	 * @param mixed $stored The stored option value.
+	 * @return void
+	 */
+	public function test_create_admin_page_treats_a_non_array_option_as_empty( $stored ) {
+		$settings = new STF_Admin_Settings();
+		$this->expect_function_strict( 'get_option', array( 'scripts-to-footer', array() ), $stored );
+		$this->stub_form_pieces();
+		$this->expectOutputRegex( '#\[fields\]\[sections\]\[submit\]#' );
+
+		$settings->create_admin_page();
+
+		$this->assertSame( array(), $this->get_property( $settings, 'options' ) );
 	}
 
 	/**

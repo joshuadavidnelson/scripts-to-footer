@@ -87,7 +87,8 @@ class STF_Admin_Settings {
 	public function create_admin_page() {
 
 		// Set class property.
-		$this->options = get_option( $this->settings_field, array() );
+		$options       = get_option( $this->settings_field, array() );
+		$this->options = is_array( $options ) ? $options : array();
 		?>
 		<div class="wrap">
 			<h2>Scripts to Footer Settings</h2>
