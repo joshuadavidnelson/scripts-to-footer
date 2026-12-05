@@ -36,7 +36,8 @@
     "squizlabs/php_codesniffer": "^3.7",
     "php-stubs/wordpress-stubs": "^7.1",
     "phpmd/phpmd": "^2.15",
-    "phpmetrics/phpmetrics": "^2.8"
+    "phpmetrics/phpmetrics": "^2.8",
+    "wp-cli/i18n-command": "^3.1"
   },
   "scripts": {
     "lint": [
@@ -75,6 +76,9 @@
     "phpmetrics-summary": [
       "@php -r \"is_dir('reports') || mkdir('reports', 0777, true);\"",
       "php -d error_reporting='E_ALL & ~E_DEPRECATED' ./vendor/bin/phpmetrics --composer=false --report-summary-json=reports/metrics-summary.json scripts-to-footer.php,uninstall.php,includes/"
+    ],
+    "make-pot": [
+      "./vendor/bin/wp i18n make-pot . languages/scripts-to-footerphp.pot --slug=scripts-to-footerphp"
     ]
   },
   "prefer-stable": true,
