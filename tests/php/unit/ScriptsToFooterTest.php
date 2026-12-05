@@ -87,7 +87,6 @@ class ScriptsToFooterTest extends TestCase {
 			array(
 				array( 'plugin_row_meta', 'STF_Admin', 'plugin_links', 10, 2 ),
 				array( 'plugin_action_links_scripts-to-footer/scripts-to-footer.php', 'STF_Admin', 'plugin_settings_link', 10, 1 ),
-				array( 'stf_include', 'STF_Public', 'stf_includes', 10, 1 ),
 			),
 			$summarize( $this->get_property( $loader, 'filters' ) )
 		);

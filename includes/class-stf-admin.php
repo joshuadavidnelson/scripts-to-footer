@@ -136,7 +136,7 @@ class STF_Admin {
 		$exclude = get_post_meta( get_the_ID(), 'stf_exclude', true );
 
 		// Rendering never writes: any truthy value, including a legacy 'on', is shown as
-		// checked (matching STF_Public::stf_includes()), and metabox_save() converts it.
+		// checked (matching STF_Public::is_included()), and metabox_save() converts it.
 		// Security nonce.
 		wp_nonce_field( 'scripts_to_footer', 'stf_nonce' );
 
