@@ -33,5 +33,10 @@
 # Quality tooling and its output
 /phpmd.xml
 /phpmd.baseline.xml
+/phpmd.tests.xml
 /quality-thresholds.json
 /reports/
+
+# PHPUnit suites and the integration-test installer
+/phpunit*.xml.dist
+/bin/

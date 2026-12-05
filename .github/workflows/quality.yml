@@ -62,6 +62,10 @@ jobs:
         if: ${{ !cancelled() }}
         run: composer phpmd:ci
 
+      - name: "PHPMD (tests)"
+        if: ${{ !cancelled() }}
+        run: composer phpmd:tests:ci
+
   metrics:
     name: "Code metrics"
     runs-on: ubuntu-latest

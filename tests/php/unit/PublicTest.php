@@ -1,0 +1,888 @@
+<?php
+/**
+ * Tests for STF_Public.
+ *
+ * @package Scripts_To_Footer
+ */
+
+/**
+ * Unit tests for STF_Public.
+ *
+ * @covers STF_Public
+ */
+class PublicTest extends TestCase {
+
+	/**
+	 * The ordered conditional tags stf_includes() walks through.
+	 *
+	 * @var string[]
+	 */
+	private static $conditional_tags = array(
+		'is_singular',
+		'is_page',
+		'is_home',
+		'is_search',
+		'is_404',
+		'is_author',
+		'is_category',
+		'is_tag',
+		'is_tax',
+		'is_post_type_archive',
+		'is_archive',
+	);
+
+	/**
+	 * Builds the object under test.
+	 *
+	 * @return STF_Public
+	 */
+	private function make_public() {
+		return new STF_Public();
+	}
+
+	/**
+	 * Stubs every conditional tag, returning true only for $true_tags (or none).
+	 *
+	 * @param string|string[]|null $true_tags The conditional tag(s) that return true.
+	 * @return void
+	 */
+	private function stub_conditionals( $true_tags = null ) {
+		$true_tags = (array) $true_tags;
+		foreach ( self::$conditional_tags as $tag ) {
+			WP_Mock::userFunction( $tag, array( 'return' => in_array( $tag, $true_tags, true ) ) );
+		}
+	}
+
+	/**
+	 * Stubs the option read behind stf_get_option().
+	 *
+	 * @param mixed $options The stored 'scripts-to-footer' option value.
+	 * @return void
+	 */
+	private function stub_options( $options ) {
+		WP_Mock::userFunction(
+			'get_option',
+			array(
+				'args'   => array( 'scripts-to-footer', false ),
+				'return' => $options,
+			)
+		);
+		WP_Mock::userFunction( 'wp_kses_decode_entities', array( 'return_arg' => 0 ) );
+	}
+
+	/**
+	 * Arranges a singular request that reaches the post type support check.
+	 *
+	 * @param string $tag       Which of is_singular / is_page is true.
+	 * @param int    $post_id   The queried object id.
+	 * @param mixed  $post_type The post type get_post_type() returns.
+	 * @return void
+	 */
+	private function arrange_singular( $tag, $post_id, $post_type ) {
+		$this->stub_conditionals( $tag );
+		$this->stub_absint();
+		WP_Mock::userFunction( 'get_queried_object_id', array( 'return' => $post_id ) );
+		WP_Mock::userFunction(
+			'get_post_type',
+			array(
+				'args'   => array( $post_id ),
+				'return' => $post_type,
+			)
+		);
+	}
+
+	/**
+	 * Expects the stf_exclude post meta of $post_id to be read once, replying $value.
+	 *
+	 * @param int   $post_id The queried object id.
+	 * @param mixed $value   The stored meta value.
+	 * @return void
+	 */
+	private function expect_post_meta( $post_id, $value = '' ) {
+		$this->expect_function_strict( 'get_post_meta', array( $post_id, 'stf_exclude', true ), $value );
+	}
+
+	/**
+	 * Stubs the deprecated scripts_to_footer_exclude_page filter, run through
+	 * apply_filters_deprecated() with exactly the documented arguments.
+	 *
+	 * @param int   $post_id The queried object id the filter receives.
+	 * @param mixed $reply   What the filter returns.
+	 * @return void
+	 */
+	private function stub_deprecated_exclude( $post_id, $reply ) {
+		$this->expect_function_strict(
+			'apply_filters_deprecated',
+			array( 'scripts_to_footer_exclude_page', array( null, $post_id ), '0.6.0', 'stf_{$post_type}' ),
+			$reply
+		);
+	}
+
+	// -------------------------------------------------------------------------
+	// is_included().
+	// -------------------------------------------------------------------------
+
+	/**
+	 * Provides stf_include replies and their bool casts.
+	 *
+	 * @return array
+	 */
+	public static function provide_include_replies() {
+		return array(
+			'true'          => array( true, true ),
+			'false'         => array( false, false ),
+			'int one'       => array( 1, true ),
+			'int zero'      => array( 0, false ),
+			'empty string'  => array( '', false ),
+			'string yes'    => array( 'yes', true ),
+			'string zero'   => array( '0', false ),
+			'null'          => array( null, false ),
+			'empty array'   => array( array(), false ),
+			'non-empty arr' => array( array( 1 ), true ),
+		);
+	}
+
+	/**
+	 * Is_included() passes true as the default and casts the reply to bool.
+	 *
+	 * @covers STF_Public::is_included
+	 * @dataProvider provide_include_replies
+	 *
+	 * @param mixed $reply    The stf_include filter reply.
+	 * @param bool  $expected The expected result.
+	 * @return void
+	 */
+	public function test_is_included_casts_filter_result_to_bool( $reply, $expected ) {
+		$this->stub_filter_strict( 'stf_include', true, $reply );
+
+		$this->assertSame( $expected, $this->make_public()->is_included() );
+	}
+
+	// -------------------------------------------------------------------------
+	// clean_head().
+	// -------------------------------------------------------------------------
+
+	/**
+	 * Clean_head() does nothing in the admin, not even asking the include filter.
+	 *
+	 * @covers STF_Public::clean_head
+	 *
+	 * @return void
+	 */
+	public function test_clean_head_bails_in_admin() {
+		WP_Mock::userFunction( 'is_admin', array( 'return' => true ) );
+		WP_Mock::userFunction( 'remove_action', array( 'times' => 0 ) );
+
+		$this->make_public()->clean_head();
+	}
+
+	/**
+	 * Clean_head() removes exactly the three core script hooks when included.
+	 *
+	 * @covers STF_Public::clean_head
+	 * @covers STF_Public::is_included
+	 *
+	 * @return void
+	 */
+	public function test_clean_head_removes_script_hooks_when_included() {
+		WP_Mock::userFunction( 'is_admin', array( 'return' => false ) );
+		$this->stub_filter_strict( 'stf_include', true, true );
+
+		$removed = array(
+			array( 'wp_head', 'wp_print_scripts' ),
+			array( 'wp_head', 'wp_print_head_scripts', 9 ),
+			array( 'wp_head', 'wp_enqueue_scripts', 1 ),
+		);
+		foreach ( $removed as $args ) {
+			WP_Mock::userFunction(
+				'remove_action',
+				array(
+					'args'  => $args,
+					'times' => 1,
+				)
+			);
+		}
+
+		$this->make_public()->clean_head();
+	}
+
+	/**
+	 * Clean_head() removes nothing when the page is not included.
+	 *
+	 * @covers STF_Public::clean_head
+	 * @covers STF_Public::is_included
+	 *
+	 * @return void
+	 */
+	public function test_clean_head_removes_nothing_when_not_included() {
+		WP_Mock::userFunction( 'is_admin', array( 'return' => false ) );
+		$this->stub_filter_strict( 'stf_include', true, false );
+		WP_Mock::userFunction( 'remove_action', array( 'times' => 0 ) );
+
+		$this->make_public()->clean_head();
+	}
+
+	// -------------------------------------------------------------------------
+	// set_header_scripts().
+	// -------------------------------------------------------------------------
+
+	/**
+	 * Provides stf_jquery_header option values and the resulting head scripts.
+	 *
+	 * @return array
+	 */
+	public static function provide_jquery_header_options() {
+		return array(
+			'int one'          => array( array( 'stf_jquery_header' => 1 ), array( 'jquery' ) ),
+			'string one'       => array( array( 'stf_jquery_header' => '1' ), array( 'jquery' ) ),
+			'string on'        => array( array( 'stf_jquery_header' => 'on' ), array( 'jquery' ) ),
+			'zero'             => array( array( 'stf_jquery_header' => 0 ), array() ),
+			'empty string'     => array( array( 'stf_jquery_header' => '' ), array() ),
+			'missing key'      => array( array( 'other' => 1 ), array() ),
+			'option not array' => array( false, array() ),
+		);
+	}
+
+	/**
+	 * Set_header_scripts() seeds jquery from the option and stores the filtered list.
+	 *
+	 * @covers STF_Public::set_header_scripts
+	 * @dataProvider provide_jquery_header_options
+	 *
+	 * @param mixed $options  The stored option.
+	 * @param array $expected The list handed to stf_exclude_scripts.
+	 * @return void
+	 */
+	public function test_set_header_scripts_seeds_jquery_from_option( $options, $expected ) {
+		$this->stub_options( $options );
+		$this->stub_filter_strict( 'stf_exclude_scripts', $expected, array( 'custom', 'other' ) );
+
+		$public = $this->make_public();
+		$public->set_header_scripts();
+
+		$this->assertSame( array( 'custom', 'other' ), $this->get_property( $public, 'header_scripts' ) );
+	}
+
+	/**
+	 * Set_header_scripts() stores whatever the filter returns, even a non-array.
+	 *
+	 * @covers STF_Public::set_header_scripts
+	 *
+	 * @return void
+	 */
+	public function test_set_header_scripts_stores_filter_reply_verbatim() {
+		$this->stub_options( array() );
+		$this->stub_filter_strict( 'stf_exclude_scripts', array(), 'jquery' );
+
+		$public = $this->make_public();
+		$public->set_header_scripts();
+
+		$this->assertSame( 'jquery', $this->get_property( $public, 'header_scripts' ) );
+	}
+
+	// -------------------------------------------------------------------------
+	// print_head_scripts().
+	// -------------------------------------------------------------------------
+
+	/**
+	 * Provides header_scripts values that make print_head_scripts() return early.
+	 *
+	 * @return array
+	 */
+	public static function provide_unprintable_header_scripts() {
+		return array(
+			'unset (null)'     => array( null ),
+			'empty array'      => array( array() ),
+			'non-empty string' => array( 'jquery' ),
+			'false'            => array( false ),
+			'int'              => array( 5 ),
+		);
+	}
+
+	/**
+	 * Print_head_scripts() returns before asking the include filter.
+	 *
+	 * @covers STF_Public::print_head_scripts
+	 * @dataProvider provide_unprintable_header_scripts
+	 *
+	 * @param mixed $header_scripts The stored header scripts.
+	 * @return void
+	 */
+	public function test_print_head_scripts_returns_early_without_usable_scripts( $header_scripts ) {
+		WP_Mock::userFunction( 'wp_script_is', array( 'times' => 0 ) );
+		WP_Mock::userFunction( 'wp_print_scripts', array( 'times' => 0 ) );
+
+		$public = $this->make_public();
+		$this->set_property( $public, 'header_scripts', $header_scripts );
+
+		// Strict mode fails if the stf_include filter is reached without a stub.
+		$public->print_head_scripts();
+	}
+
+	/**
+	 * Print_head_scripts() prints nothing when the page is not included.
+	 *
+	 * @covers STF_Public::print_head_scripts
+	 *
+	 * @return void
+	 */
+	public function test_print_head_scripts_prints_nothing_when_not_included() {
+		$this->stub_filter_strict( 'stf_include', true, false );
+		WP_Mock::userFunction( 'wp_script_is', array( 'times' => 0 ) );
+		WP_Mock::userFunction( 'wp_print_scripts', array( 'times' => 0 ) );
+
+		$public = $this->make_public();
+		$this->set_property( $public, 'header_scripts', array( 'jquery' ) );
+
+		$public->print_head_scripts();
+	}
+
+	/**
+	 * Print_head_scripts() prints only enqueued string handles when included.
+	 *
+	 * @covers STF_Public::print_head_scripts
+	 *
+	 * @return void
+	 */
+	public function test_print_head_scripts_prints_only_enqueued_string_handles() {
+		$this->stub_filter_strict( 'stf_include', true, true );
+
+		foreach ( array(
+			'jquery'       => true,
+			'not-enqueued' => false,
+			'theme'        => true,
+		) as $handle => $enqueued ) {
+			WP_Mock::userFunction(
+				'wp_script_is',
+				array(
+					'args'   => array( $handle ),
+					'times'  => 1,
+					'return' => $enqueued,
+				)
+			);
+			WP_Mock::userFunction(
+				'wp_print_scripts',
+				array(
+					'args'  => array( $handle ),
+					'times' => $enqueued ? 1 : 0,
+				)
+			);
+		}
+
+		$public = $this->make_public();
+		// The non-string entries (int, array, null) are skipped without touching wp_script_is().
+		$this->set_property( $public, 'header_scripts', array( 'jquery', 123, 'not-enqueued', array( 'x' ), null, 'theme' ) );
+
+		$public->print_head_scripts();
+	}
+
+	// -------------------------------------------------------------------------
+	// stf_includes(): singular.
+	// -------------------------------------------------------------------------
+
+	/**
+	 * Provides the singular tag, queried id, post type, supported types and stf_{post_type} reply.
+	 *
+	 * @return array
+	 */
+	public static function provide_supported_singular_requests() {
+		return array(
+			'is_singular, post'           => array( 'is_singular', 42, 'post', array( 'page', 'post' ), 'filtered' ),
+			'is_page, page'               => array( 'is_page', 7, 'page', array( 'page', 'post' ), false ),
+			'is_singular, custom enabled' => array( 'is_singular', 9, 'product', array( 'page', 'post', 'product' ), true ),
+		);
+	}
+
+	/**
+	 * A supported post type with no exclusion returns the stf_{post_type} filter reply.
+	 *
+	 * The reply is returned unmodified, not cast, which is why one row replies a string.
+	 *
+	 * @covers STF_Public::stf_includes
+	 * @dataProvider provide_supported_singular_requests
+	 *
+	 * @param string $tag       Which singular tag is true.
+	 * @param int    $post_id   The queried object id.
+	 * @param string $post_type The queried post type.
+	 * @param array  $supported The supported post types the filter returns.
+	 * @param mixed  $reply     The stf_{post_type} filter reply.
+	 * @return void
+	 */
+	public function test_stf_includes_singular_supported_post_type_passes_through_filter( $tag, $post_id, $post_type, array $supported, $reply ) {
+		$this->arrange_singular( $tag, $post_id, $post_type );
+		$this->stub_post_types( $supported );
+		$this->expect_post_meta( $post_id );
+		$this->stub_deprecated_exclude( $post_id, null );
+		$this->stub_filter_strict( "stf_{$post_type}", true, $reply, array( $post_id ) );
+
+		$this->assertSame( $reply, $this->make_public()->stf_includes() );
+	}
+
+	/**
+	 * Provides unsupported-post-type filter replies.
+	 *
+	 * @return array
+	 */
+	public static function provide_unsupported_post_type_replies() {
+		return array(
+			'type not listed'      => array( array( 'page', 'post' ), 'product' ),
+			'filter returns false' => array( false, 'post' ),
+			'filter returns empty' => array( array(), 'post' ),
+			'filter returns str'   => array( 'post', 'post' ),
+		);
+	}
+
+	/**
+	 * An unsupported post type is excluded before any meta or per-type filter is read.
+	 *
+	 * @covers STF_Public::stf_includes
+	 * @dataProvider provide_unsupported_post_type_replies
+	 *
+	 * @param mixed  $supported The supported post types the filter returns.
+	 * @param string $post_type The queried post type.
+	 * @return void
+	 */
+	public function test_stf_includes_singular_unsupported_post_type_returns_false( $supported, $post_type ) {
+		$this->arrange_singular( 'is_singular', 42, $post_type );
+		$this->stub_post_types( $supported );
+		WP_Mock::userFunction( 'get_post_meta', array( 'times' => 0 ) );
+
+		$this->assertFalse( $this->make_public()->stf_includes() );
+	}
+
+	/**
+	 * A queried object id of 0 (or anything absint() makes 0) returns false.
+	 *
+	 * @covers STF_Public::stf_includes
+	 *
+	 * @return void
+	 */
+	public function test_stf_includes_singular_zero_object_id_returns_false() {
+		$this->stub_conditionals( 'is_singular' );
+		$this->stub_absint();
+		WP_Mock::userFunction( 'get_queried_object_id', array( 'return' => 0 ) );
+		WP_Mock::userFunction( 'get_post_type', array( 'times' => 0 ) );
+
+		$this->assertFalse( $this->make_public()->stf_includes() );
+	}
+
+	/**
+	 * A missing post type (get_post_type() false) returns false.
+	 *
+	 * @covers STF_Public::stf_includes
+	 *
+	 * @return void
+	 */
+	public function test_stf_includes_singular_missing_post_type_returns_false() {
+		$this->arrange_singular( 'is_singular', 42, false );
+		WP_Mock::userFunction( 'get_post_meta', array( 'times' => 0 ) );
+
+		$this->assertFalse( $this->make_public()->stf_includes() );
+	}
+
+	/**
+	 * Provides exclusion meta values that exclude the page.
+	 *
+	 * @return array
+	 */
+	public static function provide_excluding_meta_values() {
+		return array(
+			'string one' => array( '1' ),
+			'legacy on'  => array( 'on' ),
+			// Characterizes current behavior: any non-falsy value excludes, even 'off'.
+			'string off' => array( 'off' ),
+		);
+	}
+
+	/**
+	 * Truthy and legacy 'on' post meta exclude the page before the filters run.
+	 *
+	 * @covers STF_Public::stf_includes
+	 * @dataProvider provide_excluding_meta_values
+	 *
+	 * @param mixed $meta The stf_exclude post meta.
+	 * @return void
+	 */
+	public function test_stf_includes_singular_exclude_meta_returns_false( $meta ) {
+		$this->arrange_singular( 'is_singular', 42, 'post' );
+		$this->stub_post_types( array( 'page', 'post' ) );
+		$this->expect_post_meta( 42, $meta );
+
+		// Meta already excludes, so the deprecated filter and stf_post never run.
+		WP_Mock::userFunction( 'apply_filters_deprecated', array( 'times' => 0 ) );
+
+		$this->assertFalse( $this->make_public()->stf_includes() );
+	}
+
+	/**
+	 * Provides falsy exclusion meta values that let processing continue.
+	 *
+	 * @return array
+	 */
+	public static function provide_non_excluding_meta_values() {
+		return array(
+			'empty string' => array( '' ),
+			'string zero'  => array( '0' ),
+			'int zero'     => array( 0 ),
+			'bool false'   => array( false ),
+		);
+	}
+
+	/**
+	 * Falsy post meta does not exclude the page.
+	 *
+	 * @covers STF_Public::stf_includes
+	 * @dataProvider provide_non_excluding_meta_values
+	 *
+	 * @param mixed $meta The stf_exclude post meta.
+	 * @return void
+	 */
+	public function test_stf_includes_singular_falsy_meta_continues( $meta ) {
+		$this->arrange_singular( 'is_singular', 42, 'post' );
+		$this->stub_post_types( array( 'page', 'post' ) );
+		$this->expect_post_meta( 42, $meta );
+		$this->stub_deprecated_exclude( 42, null );
+		$this->stub_filter_strict( 'stf_post', true, true, array( 42 ) );
+
+		$this->assertTrue( $this->make_public()->stf_includes() );
+	}
+
+	/**
+	 * Provides replies of the deprecated exclude filter and the expected outcome.
+	 *
+	 * @return array
+	 */
+	public static function provide_deprecated_exclude_replies() {
+		return array(
+			'true excludes'          => array( true, false ),
+			'on excludes'            => array( 'on', false ),
+			'int one excludes'       => array( 1, false ),
+			'string yes excludes'    => array( 'yes', false ),
+			'null continues'         => array( null, true ),
+			'false continues'        => array( false, true ),
+			'int zero continues'     => array( 0, true ),
+			'empty string continues' => array( '', true ),
+		);
+	}
+
+	/**
+	 * Any truthy reply from the deprecated scripts_to_footer_exclude_page filter excludes.
+	 *
+	 * The filter runs through apply_filters_deprecated(), which raises WordPress's own
+	 * deprecation notice; the integration suite asserts that notice.
+	 *
+	 * @covers STF_Public::stf_includes
+	 * @dataProvider provide_deprecated_exclude_replies
+	 *
+	 * @param mixed $reply    The deprecated filter reply.
+	 * @param bool  $included Whether processing continues to stf_{post_type}.
+	 * @return void
+	 */
+	public function test_stf_includes_singular_deprecated_exclude_filter( $reply, $included ) {
+		$this->arrange_singular( 'is_singular', 42, 'post' );
+		$this->stub_post_types( array( 'page', 'post' ) );
+		$this->expect_post_meta( 42 );
+		// Receives exactly null and the object id.
+		$this->stub_deprecated_exclude( 42, $reply );
+		if ( $included ) {
+			$this->stub_filter_strict( 'stf_post', true, true, array( 42 ) );
+		}
+
+		$this->assertSame( $included, $this->make_public()->stf_includes() );
+	}
+
+	/**
+	 * Singular requests win over every other conditional, as the first branch.
+	 *
+	 * @covers STF_Public::stf_includes
+	 *
+	 * @return void
+	 */
+	public function test_stf_includes_conditional_order_singular_wins_over_everything() {
+		$this->arrange_singular( self::$conditional_tags, 42, 'post' );
+		$this->stub_post_types( array( 'page', 'post' ) );
+		$this->expect_post_meta( 42 );
+		$this->stub_deprecated_exclude( 42, null );
+		$this->stub_filter_strict( 'stf_post', true, 'singular-wins', array( 42 ) );
+
+		$this->assertSame( 'singular-wins', $this->make_public()->stf_includes() );
+	}
+
+	// -------------------------------------------------------------------------
+	// stf_includes(): non-singular contexts.
+	// -------------------------------------------------------------------------
+
+	/**
+	 * Stubs one non-singular request context.
+	 *
+	 * @param array $context The context definition.
+	 * @return void
+	 */
+	private function arrange_context( array $context ) {
+		$this->stub_conditionals( array_merge( array( $context['tag'] ), $context['also'] ?? array() ) );
+
+		if ( isset( $context['taxonomies'] ) ) {
+			$this->stub_taxonomies( $context['taxonomies'] );
+		}
+
+		if ( 'is_tax' === $context['tag'] ) {
+			WP_Mock::userFunction(
+				'get_query_var',
+				array(
+					'args'   => array( 'taxonomy' ),
+					'return' => $context['query_var'],
+				)
+			);
+			if ( $context['query_var'] ) {
+				WP_Mock::userFunction(
+					'get_taxonomy',
+					array(
+						'args'   => array( $context['query_var'] ),
+						'return' => $context['taxonomy_object'],
+					)
+				);
+			}
+		}
+
+		if ( 'is_post_type_archive' === $context['tag'] ) {
+			// The archive's post type comes from the queried object, not the first post.
+			WP_Mock::userFunction( 'get_queried_object', array( 'return' => $context['queried'] ) );
+			$this->stub_post_types( $context['post_types'] );
+		}
+	}
+
+	/**
+	 * Provides every supported non-singular context, with all later conditional tags also
+	 * true: [ case, expected type ].
+	 *
+	 * @return array
+	 */
+	public static function provide_supported_contexts() {
+		$taxes = array( 'category', 'post_tag' );
+
+		$cases = array(
+			'home'              => array( array( 'tag' => 'is_home' ), 'home' ),
+			'search'            => array( array( 'tag' => 'is_search' ), 'search' ),
+			'404'               => array( array( 'tag' => 'is_404' ), '404' ),
+			'author'            => array( array( 'tag' => 'is_author' ), 'author_archive' ),
+			'category'          => array(
+				array(
+					'tag'        => 'is_category',
+					'taxonomies' => $taxes,
+				),
+				'category_archive',
+			),
+			'post tag'          => array(
+				array(
+					'tag'        => 'is_tag',
+					'taxonomies' => $taxes,
+				),
+				'post_tag_archive',
+			),
+			'custom taxonomy'   => array(
+				array(
+					'tag'             => 'is_tax',
+					'taxonomies'      => array( 'category', 'post_tag', 'genre' ),
+					'query_var'       => 'genre',
+					'taxonomy_object' => (object) array( 'name' => 'genre' ),
+				),
+				'genre_archive',
+			),
+			'post type archive' => array(
+				array(
+					'tag'        => 'is_post_type_archive',
+					'queried'    => (object) array( 'name' => 'product' ),
+					'post_types' => array( 'page', 'post', 'product' ),
+				),
+				'product_archive',
+			),
+			'generic archive'   => array( array( 'tag' => 'is_archive' ), 'archive' ),
+		);
+
+		// Every later conditional tag is true as well, as in real WordPress.
+		foreach ( $cases as $name => $case ) {
+			$index           = array_search( $case[0]['tag'], self::$conditional_tags, true );
+			$case[0]['also'] = array_slice( self::$conditional_tags, $index + 1 );
+			$cases[ $name ]  = $case;
+		}
+
+		return $cases;
+	}
+
+	/**
+	 * The earliest matching conditional decides the type, even when later ones are true too.
+	 *
+	 * A set exclude option makes the context excluded: the filter sees exactly false. Real
+	 * WordPress sets is_archive() together with is_author(), is_category(), is_tag(), is_tax()
+	 * and is_post_type_archive(), so every later tag is true here and the earlier branch must win.
+	 *
+	 * @covers STF_Public::stf_includes
+	 * @dataProvider provide_supported_contexts
+	 *
+	 * @param array  $context The context definition.
+	 * @param string $type    The expected type slug.
+	 * @return void
+	 */
+	public function test_stf_includes_context_exclude_option_makes_include_false( array $context, $type ) {
+		$this->arrange_context( $context );
+		$this->stub_options( array( "stf_exclude_{$type}" => 1 ) );
+		$this->stub_filter_strict( "stf_{$type}", false, 'reply-from-filter' );
+
+		$this->assertSame( 'reply-from-filter', $this->make_public()->stf_includes() );
+	}
+
+	/**
+	 * Provides stored options that do not exclude the home context.
+	 *
+	 * @return array
+	 */
+	public static function provide_non_excluding_options() {
+		return array(
+			'unset key'      => array( array( 'stf_exclude_something_else' => 1 ) ),
+			'falsy string'   => array( array( 'stf_exclude_home' => '0' ) ),
+			'option missing' => array( false ),
+		);
+	}
+
+	/**
+	 * An unset or falsy exclude option, or a missing option, includes the context.
+	 *
+	 * The filter sees exactly true. The logic is the same for every context, so the home
+	 * context stands for them all.
+	 *
+	 * @covers STF_Public::stf_includes
+	 * @dataProvider provide_non_excluding_options
+	 *
+	 * @param mixed $options The stored option.
+	 * @return void
+	 */
+	public function test_stf_includes_context_non_excluding_option_includes( $options ) {
+		$this->arrange_context( array( 'tag' => 'is_home' ) );
+		$this->stub_options( $options );
+		$this->stub_filter_strict( 'stf_home', true, 'reply-from-filter' );
+
+		$this->assertSame( 'reply-from-filter', $this->make_public()->stf_includes() );
+	}
+
+	/**
+	 * Provides unsupported contexts that return false before any option or filter is read.
+	 *
+	 * @return array
+	 */
+	public static function provide_unsupported_contexts() {
+		return array(
+			'category unsupported'          => array(
+				array(
+					'tag'        => 'is_category',
+					'taxonomies' => array( 'post_tag' ),
+				),
+			),
+			'category, filter non-array'    => array(
+				array(
+					'tag'        => 'is_category',
+					'taxonomies' => false,
+				),
+			),
+			'tag unsupported'               => array(
+				array(
+					'tag'        => 'is_tag',
+					'taxonomies' => array( 'category' ),
+				),
+			),
+			'tax: empty query var'          => array(
+				array(
+					'tag'             => 'is_tax',
+					'query_var'       => '',
+					'taxonomy_object' => null,
+				),
+			),
+			'tax: get_taxonomy false'       => array(
+				array(
+					'tag'             => 'is_tax',
+					'query_var'       => 'genre',
+					'taxonomy_object' => false,
+				),
+			),
+			'tax: object without name'      => array(
+				array(
+					'tag'             => 'is_tax',
+					'query_var'       => 'genre',
+					'taxonomy_object' => (object) array( 'label' => 'Genre' ),
+				),
+			),
+			'tax: unsupported'              => array(
+				array(
+					'tag'             => 'is_tax',
+					'taxonomies'      => array( 'category', 'post_tag' ),
+					'query_var'       => 'genre',
+					'taxonomy_object' => (object) array( 'name' => 'genre' ),
+				),
+			),
+			'post type archive unsupported' => array(
+				array(
+					'tag'        => 'is_post_type_archive',
+					'queried'    => (object) array( 'name' => 'product' ),
+					'post_types' => array( 'page', 'post' ),
+				),
+			),
+			'post type archive: no type'    => array(
+				array(
+					'tag'        => 'is_post_type_archive',
+					'queried'    => null,
+					'post_types' => array( 'page', 'post' ),
+				),
+			),
+			'post type archive: no name'    => array(
+				array(
+					'tag'        => 'is_post_type_archive',
+					'queried'    => (object) array( 'label' => 'Products' ),
+					'post_types' => array( 'page', 'post' ),
+				),
+			),
+			'unmatched context'             => array( array( 'tag' => null ) ),
+		);
+	}
+
+	/**
+	 * Unsupported or unmatched contexts return false without reading options or filters.
+	 *
+	 * @covers STF_Public::stf_includes
+	 * @dataProvider provide_unsupported_contexts
+	 *
+	 * @param array $context The context definition.
+	 * @return void
+	 */
+	public function test_stf_includes_unsupported_context_returns_false( array $context ) {
+		$this->arrange_context( $context );
+
+		// Strict mode fails if get_option() or an stf_{type} filter is reached without a stub.
+		$this->assertFalse( $this->make_public()->stf_includes() );
+	}
+
+	/**
+	 * An injected STF_Functions decides which post type archives are supported.
+	 *
+	 * @covers STF_Public::__construct
+	 * @covers STF_Public::stf_includes
+	 *
+	 * @return void
+	 */
+	public function test_injected_functions_instance_is_used() {
+		$functions = Mockery::mock( STF_Functions::class );
+		$functions->shouldReceive( 'post_type_supported' )->once()->with( 'secret' )->andReturn( true );
+
+		$this->arrange_context(
+			array(
+				'tag'        => 'is_post_type_archive',
+				'queried'    => (object) array( 'name' => 'secret' ),
+				'post_types' => array( 'page', 'post' ),
+			)
+		);
+		$this->stub_options( array() );
+		$this->stub_filter_strict( 'stf_secret_archive', true, 'from-injected' );
+
+		$public = new STF_Public( $functions );
+
+		$this->assertSame( 'from-injected', $public->stf_includes() );
+	}
+}

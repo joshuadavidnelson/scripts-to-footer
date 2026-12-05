@@ -6,11 +6,161 @@ permissions:
   contents: read
 
 jobs:
-  noop:
-    name: "Placeholder"
+  unit:
+    name: "Unit tests (PHP ${{ matrix.php }})"
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        php: ["8.1", "8.5"]
     steps:
-      - name: "Note"
-        run: |
-          echo "PHPUnit unit, integration and coverage arrive with #30"
+      - name: "Checkout"
+        uses: actions/checkout@v7
+
+      - name: "Install PHP"
+        uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
+        with:
+          php-version: ${{ matrix.php }}
+          coverage: none
+          tools: composer
+
+      - name: "Install Composer packages"
+        uses: ramsey/composer-install@a8d0d959dab41457692a5e2041bd9b757a119e3f # 3.2.1
+
+      - name: "Run unit tests"
+        run: composer test
+
+  coverage:
+    name: "Coverage"
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - name: "Checkout"
+        uses: actions/checkout@v7
+
+      - name: "Install PHP"
+        uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
+        with:
+          php-version: "8.4"
+          coverage: xdebug
+          tools: composer
+
+      - name: "Install Composer packages"
+        uses: ramsey/composer-install@a8d0d959dab41457692a5e2041bd9b757a119e3f # 3.2.1
+
+      - name: "Install Node"
+        uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - name: "Install dependencies"
+        run: npm ci --omit=dev --ignore-scripts --no-audit --no-fund
+
+      - name: "Run unit tests with coverage"
+        run: node .github/scripts/measure-coverage.ts
+
+      - name: "Keep the stable coverage for pull requests"
+        if: github.event_name == 'push' && github.ref == 'refs/heads/stable'
+        uses: actions/upload-artifact@v7
+        with:
+          name: coverage-stable
+          path: reports/coverage/php-clover.xml
+          retention-days: 90
+
+      # Pull requests compare against stable's last stored report instead of
+      # measuring the base again. Without one, the report shows no delta.
+      - name: "Find the latest successful stable run"
+        id: stable-run
+        if: github.event_name == 'pull_request'
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: echo "id=$(gh api 'repos/${{ github.repository }}/actions/workflows/ci.yml/runs?branch=stable&event=push&status=success&per_page=1' --jq '.workflow_runs[0].id // empty')" >> "$GITHUB_OUTPUT"
+
+      - name: "Download the stable coverage"
+        id: stable-coverage
+        if: steps.stable-run.outputs.id != ''
+        continue-on-error: true
+        uses: actions/download-artifact@v8
+        with:
+          name: coverage-stable
+          path: reports/stable
+          run-id: ${{ steps.stable-run.outputs.id }}
+          github-token: ${{ github.token }}
+
+      - name: "Use the stable coverage as the base"
+        if: steps.stable-coverage.outcome == 'success'
+        run: cp reports/stable/php-clover.xml reports/coverage/php-base-clover.xml
+
+      - name: "Upload the report section"
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: report-coverage
+          path: |
+            reports/coverage/php-clover.xml
+            reports/coverage/php-base-clover.xml
+          if-no-files-found: ignore
+          retention-days: 14
+
+      - name: "Enforce the coverage floors"
+        run: node .github/scripts/check-coverage.ts
+
+  integration:
+    name: "Integration tests (WP ${{ matrix.wp }}, PHP ${{ matrix.php }})"
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    continue-on-error: ${{ matrix.advisory }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { wp: "6.2", php: "8.1", advisory: false }
+          - { wp: "7.1", php: "8.4", advisory: false }
+          - { wp: "latest", php: "8.3", advisory: false }
+          - { wp: "latest", php: "8.5", advisory: false }
+          - { wp: "trunk", php: "8.4", advisory: true }
+    services:
+      mysql:
+        image: mysql:8
+        env:
+          MYSQL_ROOT_PASSWORD: root
+          MYSQL_DATABASE: wordpress_test
+        ports:
+          - "3306:3306"
+        options: >-
+          --health-cmd="mysqladmin ping -h 127.0.0.1 -proot"
+          --health-interval=10s
+          --health-timeout=5s
+          --health-retries=10
+    env:
+      WP_CORE_DIR: /tmp/wordpress/
+      WP_TESTS_DIR: /tmp/wordpress-tests-lib
+    steps:
+      - name: "Checkout"
+        uses: actions/checkout@v7
+
+      - name: "Install PHP"
+        uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
+        with:
+          php-version: ${{ matrix.php }}
+          extensions: mysqli
+          coverage: none
+          tools: composer
+
+      - name: "Install Subversion"
+        run: sudo apt-get update -q && sudo apt-get install -y -q subversion
+
+      - name: "Install Composer packages"
+        uses: ramsey/composer-install@a8d0d959dab41457692a5e2041bd9b757a119e3f # 3.2.1
+
+      - name: "Install WordPress and the test library"
+        run: bash bin/install-wp-tests.sh wordpress_test root root 127.0.0.1:3306 ${{ matrix.wp }} true
+
+      - name: "Run integration tests"
+        run: composer test:integration
