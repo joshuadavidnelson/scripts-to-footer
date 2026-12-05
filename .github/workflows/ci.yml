@@ -1,0 +1,84 @@
+name: "CI"
+
+on:
+  pull_request: null
+  push:
+    branches:
+      - stable
+
+permissions:
+  contents: read
+
+concurrency:
+  group: "${{ github.workflow }}-${{ github.ref }}"
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  quality:
+    name: "Quality"
+    uses: ./.github/workflows/quality.yml
+
+  tests:
+    name: "Tests"
+    uses: ./.github/workflows/tests.yml
+
+  ci-result:
+    name: "CI result"
+    needs: [quality, tests]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: "Require Quality and Tests to succeed"
+        if: ${{ needs.quality.result != 'success' || needs.tests.result != 'success' }}
+        run: |
+          echo "::error::Quality: ${{ needs.quality.result }}, Tests: ${{ needs.tests.result }}"
+          exit 1
+
+  report:
+    name: "PR report"
+    needs: [quality, tests]
+    if: always() && github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      pull-requests: write
+    steps:
+      - name: "Checkout"
+        uses: actions/checkout@v7
+
+      - name: "Install Node"
+        uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - name: "Install dependencies"
+        run: npm ci --omit=dev --ignore-scripts --no-audit --no-fund
+
+      - name: "Download report sections"
+        uses: actions/download-artifact@v8
+        with:
+          pattern: report-*
+          path: reports
+
+      - name: "Render the report"
+        env:
+          REPORTS_DIR: reports
+          OUTPUT: reports/pr-report.md
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          QUALITY_RESULT: ${{ needs.quality.result }}
+          TESTS_RESULT: ${{ needs.tests.result }}
+        run: node .github/scripts/render-pr-report.ts
+
+      - name: "Post the report"
+        # A pull_request run from a fork gets a read-only token, so posting
+        # is not possible there. That is a missing comment, not a broken build.
+        continue-on-error: true
+        uses: marocchino/sticky-pull-request-comment@5770ad5eb8f42dd2c4f34da00c94c5381e49af88 # v3.0.5
+        with:
+          header: pr-report
+          path: reports/pr-report.md

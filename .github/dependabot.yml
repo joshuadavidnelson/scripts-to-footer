@@ -4,7 +4,9 @@ updates:
     directory: "/"
     target-branch: "stable"
     schedule:
-      interval: "daily"
+      interval: "weekly"
+    cooldown:
+      default-days: 3
     groups:
       composer:
         patterns:
@@ -14,13 +16,15 @@ updates:
     directory: "/"
     target-branch: "stable"
     schedule:
-      interval: "daily"
+      interval: "weekly"
+    cooldown:
+      default-days: 3
     groups:
       npm:
         patterns:
           - "*"
     ignore:
-      # Keep @types/node on the major matching the Node engine (>=24) in package.json.
+      # Keep @types/node on the major matching the Node engine (>=26) in package.json.
       - dependency-name: "@types/node"
         update-types: ["version-update:semver-major"]
 
@@ -28,7 +32,9 @@ updates:
     directory: "/"
     target-branch: "stable"
     schedule:
-      interval: "daily"
+      interval: "weekly"
+    cooldown:
+      default-days: 3
     groups:
       github-actions:
         patterns:
