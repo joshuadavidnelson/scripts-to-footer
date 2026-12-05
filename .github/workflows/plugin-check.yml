@@ -11,12 +11,13 @@ permissions:
 
 concurrency:
   group: "${{ github.workflow }}-${{ github.ref }}"
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   plugin-check:
     name: "Run Plugin Check"
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - name: "Checkout"
         uses: actions/checkout@v7
@@ -29,7 +30,7 @@ jobs:
       # expected prefix from the slug (scripts_to_footerphp_), while the plugin
       # uses its own stf_ prefix, which is part of its public API.
       - name: "Run Plugin Check"
-        uses: wordpress/plugin-check-action@v1
+        uses: wordpress/plugin-check-action@10857da14b6c2246d15402b3e69f777edcf8c12e # v1.1.9
         with:
           slug: scripts-to-footerphp
           exclude-directories: "vendor,node_modules,tests,.github,.git,.wordpress-org,bin,reports"

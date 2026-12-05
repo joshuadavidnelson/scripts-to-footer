@@ -1,14 +1,5 @@
 name: "Deploy"
 
-# Gates between a tag push and the public SVN repo:
-#   1. Only version-shaped tags (X.Y.Z or X.Y.Z.W) trigger the workflow.
-#   2. The tagged commit must be on the stable branch (checked below).
-#   3. Branch protection on stable requires the CI, E2E Tests and
-#      WP Plugin Check checks, so a commit on stable has already passed them.
-#   4. The deploy job runs in the "wordpress-org" environment, which has a
-#      required reviewer: the deploy waits for a manual approval before
-#      touching SVN.
-# The files shipped to WordPress.org are filtered by .distignore.
 on:
   push:
     tags:
@@ -22,6 +13,7 @@ jobs:
   verify:
     name: "Verify the tag is on stable"
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - name: "Checkout"
         uses: actions/checkout@v7
@@ -36,12 +28,13 @@ jobs:
     needs: verify
     environment: wordpress-org
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - name: "Checkout"
         uses: actions/checkout@v7
 
       - name: "WordPress Plugin Deploy"
-        uses: 10up/action-wordpress-plugin-deploy@2.3.0
+        uses: 10up/action-wordpress-plugin-deploy@54bd289b8525fd23a5c365ec369185f2966529c2 # 2.3.0
         env:
           SVN_PASSWORD: ${{ secrets.SVN_PASSWORD }}
           SVN_USERNAME: ${{ secrets.SVN_USERNAME }}
