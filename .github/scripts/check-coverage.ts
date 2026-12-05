@@ -18,7 +18,7 @@ import { checkFloors, parseClover } from './coverage.ts';
  * Logs one line per floor, annotates each miss and returns whether all passed.
  *
  * @param cloverXml Clover XML contents.
- * @param floors    Floor percentages keyed by metric (lines, methods, branches).
+ * @param floors    Floor percentages keyed by metric (lines, methods).
  * @return True when every floor passed.
  */
 export function checkCoverage( cloverXml: string, floors: Readonly<Record<string, number>> ): boolean {

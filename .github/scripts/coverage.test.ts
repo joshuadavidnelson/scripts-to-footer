@@ -9,21 +9,15 @@ const clover = ( project: string, extra = '' ): string =>
 const PROJECT = 'files="3" methods="10" coveredmethods="9" statements="100" coveredstatements="95" conditionals="0" coveredconditionals="0"';
 
 describe( 'parseClover', () => {
-	test( 'parses project-level lines and methods, and leaves unmeasured branches null', () => {
+	test( 'parses project-level lines and methods', () => {
 		const result = parseClover( clover( PROJECT ) );
 		assert.deepEqual( result.lines, { covered: 95, total: 100, pct: 95 } );
 		assert.deepEqual( result.methods, { covered: 9, total: 10, pct: 90 } );
-		assert.equal( result.branches, null );
 	} );
 
 	test( 'does not mistake a file-level <metrics> that precedes the project total', () => {
 		const file = '<file name="a.php"><metrics loc="5" methods="1" coveredmethods="0" statements="5" coveredstatements="0"/></file>';
 		assert.equal( parseClover( clover( PROJECT, file ) ).lines?.pct, 95 );
-	} );
-
-	test( 'reads branch coverage when conditionals are present', () => {
-		const result = parseClover( clover( 'files="1" conditionals="4" coveredconditionals="2"' ) );
-		assert.equal( result.branches?.pct, 50 );
 	} );
 
 	test( 'rounds to two decimal places', () => {
@@ -43,7 +37,6 @@ describe( 'checkFloors', () => {
 	const actual: ProjectCoverage = {
 		lines: { covered: 9, total: 10, pct: 90 },
 		methods: { covered: 8, total: 10, pct: 80 },
-		branches: null,
 	};
 
 	test( 'passes a metric on or above its floor and fails one below', () => {
@@ -53,7 +46,7 @@ describe( 'checkFloors', () => {
 	} );
 
 	test( 'treats an unmeasured metric as a pass', () => {
-		assert.deepEqual( checkFloors( actual, { branches: 50 } ), [ { metric: 'branches', pct: null, floor: 50, ok: true } ] );
+		assert.deepEqual( checkFloors( { ...actual, methods: null }, { methods: 50 } ), [ { metric: 'methods', pct: null, floor: 50, ok: true } ] );
 	} );
 
 	test( 'throws for a floor key that is not a coverage metric', () => {

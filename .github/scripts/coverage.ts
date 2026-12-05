@@ -13,7 +13,6 @@ export interface CoverageMetric {
 export interface ProjectCoverage {
 	readonly lines: CoverageMetric | null;
 	readonly methods: CoverageMetric | null;
-	readonly branches: CoverageMetric | null;
 }
 
 /** The result of checking one metric against its floor. */
@@ -24,11 +23,7 @@ export interface FloorResult {
 	readonly ok: boolean;
 }
 
-/**
- * Builds a metric, or null when nothing was measured. Xdebug line coverage
- * never populates clover's conditionals, so a zero total (branches) means
- * "no signal", not 0%.
- */
+/** Builds a metric, or null when nothing was measured. */
 function toMetric( covered: number | undefined, total: number | undefined ): CoverageMetric | null {
 	if ( ! total ) {
 		return null;
@@ -65,7 +60,6 @@ export function parseClover( xml: string ): ProjectCoverage {
 	return {
 		lines: toMetric( attrs.coveredstatements, attrs.statements ),
 		methods: toMetric( attrs.coveredmethods, attrs.methods ),
-		branches: toMetric( attrs.coveredconditionals, attrs.conditionals ),
 	};
 }
 

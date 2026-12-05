@@ -18,7 +18,6 @@ export interface CoverageInput {
 const FIELDS = [
 	[ 'lines', 'Lines' ],
 	[ 'methods', 'Methods' ],
-	[ 'branches', 'Branches' ],
 ] as const;
 
 /**
@@ -33,8 +32,7 @@ export function hasCoverage( report: Partial<ProjectCoverage> ): boolean {
 
 /**
  * Builds the Coverage section: coverage against its floor. A metric neither
- * side measured is left out (PHP branch coverage is never measured, and a row
- * that can only say "no data" is noise).
+ * side measured is left out.
  *
  * @param input Head and base coverage and the floors.
  * @return Markdown for the section, or '' when nothing was measured.

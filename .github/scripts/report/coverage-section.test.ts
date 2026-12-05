@@ -8,8 +8,8 @@ const FLOORS = { lines: 90, methods: 90 };
 const metric = ( covered: number, total: number, pct: number ): CoverageMetric => ( { covered, total, pct } );
 const row = ( body: string, label: string ): string | undefined => body.split( '\n' ).find( ( line ) => line.startsWith( `| ${ label } |` ) );
 
-const head = { lines: metric( 95, 100, 95 ), methods: metric( 8, 10, 80 ), branches: null };
-const base = { lines: metric( 94, 100, 94 ), methods: metric( 8, 10, 80 ), branches: null };
+const head = { lines: metric( 95, 100, 95 ), methods: metric( 8, 10, 80 ) };
+const base = { lines: metric( 94, 100, 94 ), methods: metric( 8, 10, 80 ) };
 
 describe( 'hasCoverage', () => {
 	test( 'is true only when at least one metric was measured', () => {
@@ -25,7 +25,6 @@ describe( 'renderCoverageSection', () => {
 		assert.match( body, /\| Metric \| Base \| PR \| Δ \| Floor \|/ );
 		assert.equal( row( body, 'Lines' ), '| Lines | 94% | 95% | +1% | 90% ✅ |' );
 		assert.equal( row( body, 'Methods' ), '| Methods | 80% | 80% | — | 90% ❌ |' );
-		assert.equal( row( body, 'Branches' ), undefined );
 	} );
 
 	test( 'shows a drop with a minus sign', () => {
