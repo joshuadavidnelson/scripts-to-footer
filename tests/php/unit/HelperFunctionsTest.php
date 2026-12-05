@@ -9,6 +9,7 @@
  * Covers stf_get_option().
  *
  * @covers ::stf_get_option
+ * @covers \ScriptsToFooter\Settings\Options
  */
 class HelperFunctionsTest extends TestCase {
 

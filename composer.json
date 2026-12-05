@@ -42,9 +42,14 @@
     "wp-cli/i18n-command": "^3.1",
     "wp-phpunit/wp-phpunit": "^6.8"
   },
+  "autoload": {
+    "psr-4": {
+      "ScriptsToFooter\\": "src/"
+    }
+  },
   "scripts": {
     "lint": [
-      "find *.php includes/ tests/ -type f -name '*.php' -print0 | xargs -0 -L1 -P4 -- php -l"
+      "find *.php includes/ src/ tests/ -type f -name '*.php' -print0 | xargs -0 -L1 -P4 -- php -l"
     ],
     "phpstan": [
       "./vendor/bin/phpstan analyse --memory-limit=2048M"
@@ -77,10 +82,10 @@
       "./vendor/bin/phpcbf"
     ],
     "phpmd": [
-      "php -d error_reporting='E_ALL & ~E_DEPRECATED' ./vendor/bin/phpmd scripts-to-footer.php,uninstall.php,includes/ text phpmd.xml --baseline-file phpmd.baseline.xml"
+      "php -d error_reporting='E_ALL & ~E_DEPRECATED' ./vendor/bin/phpmd scripts-to-footer.php,uninstall.php,includes/,src/ text phpmd.xml --baseline-file phpmd.baseline.xml"
     ],
     "phpmd:ci": [
-      "php -d error_reporting='E_ALL & ~E_DEPRECATED' ./vendor/bin/phpmd scripts-to-footer.php,uninstall.php,includes/ github phpmd.xml --baseline-file phpmd.baseline.xml"
+      "php -d error_reporting='E_ALL & ~E_DEPRECATED' ./vendor/bin/phpmd scripts-to-footer.php,uninstall.php,includes/,src/ github phpmd.xml --baseline-file phpmd.baseline.xml"
     ],
     "phpmd:tests": [
       "php -d error_reporting='E_ALL & ~E_DEPRECATED' ./vendor/bin/phpmd tests/php text phpmd.tests.xml"
@@ -89,14 +94,14 @@
       "php -d error_reporting='E_ALL & ~E_DEPRECATED' ./vendor/bin/phpmd tests/php github phpmd.tests.xml"
     ],
     "phpmetrics": [
-      "php -d error_reporting='E_ALL & ~E_DEPRECATED' ./vendor/bin/phpmetrics --report-html=reports/metrics --report-json=reports/metrics.json scripts-to-footer.php,uninstall.php,includes/"
+      "php -d error_reporting='E_ALL & ~E_DEPRECATED' ./vendor/bin/phpmetrics --report-html=reports/metrics --report-json=reports/metrics.json scripts-to-footer.php,uninstall.php,includes/,src/"
     ],
     "phpmetrics-summary:base": [
       "php -d error_reporting='E_ALL & ~E_DEPRECATED' ./vendor/bin/phpmetrics --composer=false --report-summary-json=reports/base-summary.json .base/scripts-to-footer.php,.base/uninstall.php,.base/includes"
     ],
     "phpmetrics-summary": [
       "@php -r \"is_dir('reports') || mkdir('reports', 0777, true);\"",
-      "php -d error_reporting='E_ALL & ~E_DEPRECATED' ./vendor/bin/phpmetrics --composer=false --report-summary-json=reports/metrics-summary.json scripts-to-footer.php,uninstall.php,includes/"
+      "php -d error_reporting='E_ALL & ~E_DEPRECATED' ./vendor/bin/phpmetrics --composer=false --report-summary-json=reports/metrics-summary.json scripts-to-footer.php,uninstall.php,includes/,src/"
     ],
     "make-pot": [
       "./vendor/bin/wp i18n make-pot . languages/scripts-to-footerphp.pot --slug=scripts-to-footerphp"

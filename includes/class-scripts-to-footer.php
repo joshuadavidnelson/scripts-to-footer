@@ -229,7 +229,6 @@ class Scripts_To_Footer {
 
 		// Run the plugin.
 		$this->loader->add_action( 'wp_enqueue_scripts', $plugin_public, 'clean_head' );
-		$this->loader->add_filter( 'stf_include', $plugin_public, 'stf_includes' );
 
 		// Set the header scripts to be forced into the header.
 		$this->loader->add_action( 'wp_head', $plugin_public, 'set_header_scripts', 1 );

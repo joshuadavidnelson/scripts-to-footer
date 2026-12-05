@@ -123,6 +123,11 @@ This plugin should not change your actual page _speed_ - the same scripts are be
 - Fix: prevent direct access to the plugin's include files
 - Fix: let WordPress load translations instead of loading them in the plugin
 - Fix: use one consistent plugin name, "Scripts To Footer"
+- Fix: taxonomy archives are identified from the queried object, so taxonomies with their own query variable are handled correctly
+- Fix: a post type named like one of the plugin's own filters (such as `home` or `include`) no longer fires that filter, and a notice is raised when `WP_DEBUG` is on
+- Change: the `stf_include` filter now receives the plugin's own decision and a context object describing the request. Callbacks at any priority see the real decision and can flip it either way
+- Add the `stf_context_classifier` filter to replace how the request is described
+- Refactor request classification and the inclusion rules into namespaced classes; `stf_get_option()` is deprecated in favor of the new options reader
 - Fix: skip post types and taxonomies that are not registered on the settings page
 - Fix: show the settings page with defaults when the stored settings are not a list
 - Developer: the STF_Admin and STF_Public constructors no longer take the plugin name and version
