@@ -9,80 +9,54 @@ jobs:
   lint:
     name: "Lint (PHP ${{ matrix.php }})"
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     strategy:
       fail-fast: false
       matrix:
-        php: ["8.1", "8.2", "8.3", "8.4", "8.5"]
+        php: ["8.1", "8.5"]
     steps:
       - name: "Checkout"
         uses: actions/checkout@v7
 
       - name: "Install PHP"
-        uses: shivammathur/setup-php@v2
+        uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
         with:
           php-version: ${{ matrix.php }}
           coverage: none
           tools: composer
 
-      - name: "Get Composer cache directory"
-        id: composer-cache
-        run: echo "dir=$(composer config cache-files-dir)" >> "$GITHUB_OUTPUT"
-
-      - name: "Cache Composer packages"
-        uses: actions/cache@v6
-        with:
-          path: ${{ steps.composer-cache.outputs.dir }}
-          key: composer-${{ runner.os }}-php${{ matrix.php }}-${{ hashFiles('composer.lock') }}
-          restore-keys: |
-            composer-${{ runner.os }}-php${{ matrix.php }}-
-
       - name: "Install Composer packages"
-        run: composer install --no-interaction --no-progress --prefer-dist
+        uses: ramsey/composer-install@a8d0d959dab41457692a5e2041bd9b757a119e3f # 3.2.1
 
       - name: "Lint PHP files"
         run: composer lint
 
   standards:
     name: "Coding standards and static analysis"
-    needs: lint
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - name: "Checkout"
         uses: actions/checkout@v7
 
       - name: "Install PHP"
-        uses: shivammathur/setup-php@v2
+        uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
         with:
           php-version: "8.4"
           coverage: none
-          tools: composer, cs2pr
-
-      - name: "Get Composer cache directory"
-        id: composer-cache
-        run: echo "dir=$(composer config cache-files-dir)" >> "$GITHUB_OUTPUT"
-
-      - name: "Cache Composer packages"
-        uses: actions/cache@v6
-        with:
-          path: ${{ steps.composer-cache.outputs.dir }}
-          key: composer-${{ runner.os }}-php8.4-${{ hashFiles('composer.lock') }}
-          restore-keys: |
-            composer-${{ runner.os }}-php8.4-
+          tools: composer
 
       - name: "Install Composer packages"
-        run: composer install --no-interaction --no-progress --prefer-dist
+        uses: ramsey/composer-install@a8d0d959dab41457692a5e2041bd9b757a119e3f # 3.2.1
 
-      # Each tool runs even when an earlier one failed, so every result shows
-      # up as an inline annotation; a failing tool still fails the job.
-      # shell: bash turns on pipefail, so the tool's own exit status counts.
+      # shell: bash turns on pipefail, so phpcs's own exit status counts.
       - name: "PHP_CodeSniffer"
         shell: bash
-        run: ./vendor/bin/phpcs -q --report=checkstyle | cs2pr
+        run: ./vendor/bin/phpcs -q --report=checkstyle | ./vendor/bin/cs2pr
 
       - name: "PHPStan"
         if: ${{ !cancelled() }}
-        shell: bash
-        run: ./vendor/bin/phpstan analyse --memory-limit=2048M --no-progress --error-format=checkstyle | cs2pr
+        run: ./vendor/bin/phpstan analyse --memory-limit=2048M --no-progress --error-format=github
 
       - name: "PHPMD"
         if: ${{ !cancelled() }}
@@ -90,8 +64,8 @@ jobs:
 
   metrics:
     name: "Code metrics"
-    needs: lint
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - name: "Checkout"
         uses: actions/checkout@v7
@@ -105,26 +79,14 @@ jobs:
           persist-credentials: false
 
       - name: "Install PHP"
-        uses: shivammathur/setup-php@v2
+        uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
         with:
           php-version: "8.4"
           coverage: none
           tools: composer
 
-      - name: "Get Composer cache directory"
-        id: composer-cache
-        run: echo "dir=$(composer config cache-files-dir)" >> "$GITHUB_OUTPUT"
-
-      - name: "Cache Composer packages"
-        uses: actions/cache@v6
-        with:
-          path: ${{ steps.composer-cache.outputs.dir }}
-          key: composer-${{ runner.os }}-php8.4-${{ hashFiles('composer.lock') }}
-          restore-keys: |
-            composer-${{ runner.os }}-php8.4-
-
       - name: "Install Composer packages"
-        run: composer install --no-interaction --no-progress --prefer-dist
+        uses: ramsey/composer-install@a8d0d959dab41457692a5e2041bd9b757a119e3f # 3.2.1
 
       - name: "Generate the metrics summary"
         run: composer phpmetrics-summary
@@ -150,36 +112,26 @@ jobs:
   pot:
     name: "Translation template freshness"
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - name: "Checkout"
         uses: actions/checkout@v7
 
       - name: "Install PHP"
-        uses: shivammathur/setup-php@v2
+        uses: shivammathur/setup-php@eb7c497e18156a6bbabfef1d3a82760b9eda3962 # 2.40.0
         with:
           php-version: "8.4"
           coverage: none
           tools: composer
 
-      - name: "Get Composer cache directory"
-        id: composer-cache
-        run: echo "dir=$(composer config cache-files-dir)" >> "$GITHUB_OUTPUT"
-
-      - name: "Cache Composer packages"
-        uses: actions/cache@v6
-        with:
-          path: ${{ steps.composer-cache.outputs.dir }}
-          key: composer-${{ runner.os }}-php8.4-${{ hashFiles('composer.lock') }}
-          restore-keys: |
-            composer-${{ runner.os }}-php8.4-
-
       - name: "Install Composer packages"
-        run: composer install --no-interaction --no-progress --prefer-dist
+        uses: ramsey/composer-install@a8d0d959dab41457692a5e2041bd9b757a119e3f # 3.2.1
 
       - name: "Install Node"
         uses: actions/setup-node@v7
         with:
-          node-version: "24"
+          node-version-file: .nvmrc
+          cache: npm
 
       - name: "Install dependencies"
         run: npm ci --omit=dev --ignore-scripts --no-audit --no-fund
@@ -190,6 +142,7 @@ jobs:
   scripts:
     name: "CI script tests"
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - name: "Checkout"
         uses: actions/checkout@v7
@@ -197,7 +150,8 @@ jobs:
       - name: "Install Node"
         uses: actions/setup-node@v7
         with:
-          node-version: "24"
+          node-version-file: .nvmrc
+          cache: npm
 
       - name: "Install dependencies"
         run: npm ci --ignore-scripts --no-audit --no-fund

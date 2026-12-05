@@ -11,7 +11,7 @@ permissions:
 
 concurrency:
   group: "${{ github.workflow }}-${{ github.ref }}"
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   quality:
@@ -20,18 +20,27 @@ jobs:
 
   tests:
     name: "Tests"
-    needs: quality
     uses: ./.github/workflows/tests.yml
 
-  # The only job that writes to the pull request. It runs no project code:
-  # it checks out the repository for the report scripts, reads the report-*
-  # artifacts the jobs above uploaded and renders them. It runs even when
-  # Quality or Tests failed, so the comment explains the failure.
+  ci-result:
+    name: "CI result"
+    needs: [quality, tests]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: "Require Quality and Tests to succeed"
+        if: ${{ needs.quality.result != 'success' || needs.tests.result != 'success' }}
+        run: |
+          echo "::error::Quality: ${{ needs.quality.result }}, Tests: ${{ needs.tests.result }}"
+          exit 1
+
   report:
     name: "PR report"
     needs: [quality, tests]
     if: always() && github.event_name == 'pull_request'
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     permissions:
       contents: read
       pull-requests: write
@@ -42,7 +51,8 @@ jobs:
       - name: "Install Node"
         uses: actions/setup-node@v7
         with:
-          node-version: "24"
+          node-version-file: .nvmrc
+          cache: npm
 
       - name: "Install dependencies"
         run: npm ci --omit=dev --ignore-scripts --no-audit --no-fund
@@ -68,7 +78,7 @@ jobs:
         # A pull_request run from a fork gets a read-only token, so posting
         # is not possible there. That is a missing comment, not a broken build.
         continue-on-error: true
-        uses: marocchino/sticky-pull-request-comment@v3.0.5
+        uses: marocchino/sticky-pull-request-comment@5770ad5eb8f42dd2c4f34da00c94c5381e49af88 # v3.0.5
         with:
           header: pr-report
           path: reports/pr-report.md
