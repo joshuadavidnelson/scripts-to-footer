@@ -159,7 +159,22 @@ jobs:
         with:
           php-version: "8.4"
           coverage: none
-          tools: wp-cli
+          tools: composer
+
+      - name: "Get Composer cache directory"
+        id: composer-cache
+        run: echo "dir=$(composer config cache-files-dir)" >> "$GITHUB_OUTPUT"
+
+      - name: "Cache Composer packages"
+        uses: actions/cache@v6
+        with:
+          path: ${{ steps.composer-cache.outputs.dir }}
+          key: composer-${{ runner.os }}-php8.4-${{ hashFiles('composer.lock') }}
+          restore-keys: |
+            composer-${{ runner.os }}-php8.4-
+
+      - name: "Install Composer packages"
+        run: composer install --no-interaction --no-progress --prefer-dist
 
       - name: "Install Node"
         uses: actions/setup-node@v7

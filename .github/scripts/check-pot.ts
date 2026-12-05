@@ -1,10 +1,10 @@
 /**
  * Fails when the committed translation template is stale.
  *
- * Regenerates the template with WP-CLI (`wp`, installed by setup-php) and
- * compares the set of source strings (the `msgid` lines) with the committed
- * languages/<slug>.pot. References and headers are ignored, so only a change
- * to the translatable strings counts.
+ * Regenerates the template with WP-CLI (`vendor/bin/wp`, a Composer dev
+ * dependency) and compares the set of source strings (the `msgid` lines) with
+ * the committed languages/<slug>.pot. References and headers are ignored, so
+ * only a change to the translatable strings counts.
  *
  *   node .github/scripts/check-pot.ts <slug>
  */
@@ -41,12 +41,12 @@ if ( import.meta.main ) {
 	} else {
 		const potFile = `languages/${ slug }.pot`;
 		const freshFile = path.join( fs.mkdtempSync( path.join( process.env.RUNNER_TEMP || os.tmpdir(), 'pot-' ) ), 'fresh.pot' );
-		execFileSync( 'wp', [ 'i18n', 'make-pot', '.', freshFile, `--slug=${ slug }` ], { stdio: 'inherit' } );
+		execFileSync( 'vendor/bin/wp', [ 'i18n', 'make-pot', '.', freshFile, `--slug=${ slug }` ], { stdio: 'inherit' } );
 
 		const diff = diffMsgids( fs.readFileSync( potFile, 'utf8' ), fs.readFileSync( freshFile, 'utf8' ) );
 		if ( diff.length > 0 ) {
 			core.info( diff.join( '\n' ) );
-			core.setFailed( `${ potFile } is stale. Run \`wp i18n make-pot . ${ potFile } --slug=${ slug }\` and commit the result.` );
+			core.setFailed( `${ potFile } is stale. Run \`composer make-pot\` and commit the result.` );
 		}
 	}
 }
