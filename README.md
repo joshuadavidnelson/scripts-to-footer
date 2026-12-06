@@ -101,7 +101,7 @@ composer phpunit:coverage-clover  # writes coverage/php-clover.xml (needs Xdebug
 npm ci && node .github/scripts/check-coverage.ts  # fails if line or method coverage is under the floors in quality-thresholds.json
 ```
 
-CI's Tests workflow runs the unit suite, writes the clover report and enforces the same floors with `check-coverage.ts`. On pull requests it also measures the base branch, and CI's combined PR report shows the coverage and how it changed.
+CI's Tests workflow runs the unit suite, writes the clover report and enforces the same floors with `check-coverage.ts`. A push to `stable` keeps that report as the `coverage-stable` artifact. On pull requests, CI's combined PR report shows the coverage and how it changed against the report from the latest successful `stable` run, or the PR's numbers alone when there is none.
 
 WP_Mock runs in strict mode, so every WordPress function, filter and action a test reaches must be stubbed in that test. Plugin-owned `stf_*` functions are never stubbed.
 
