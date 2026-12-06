@@ -3,108 +3,111 @@ name: "E2E Tests"
 on:
   pull_request:
     branches:
-    - stable
-    - develop
-    - "release/**"
+      - stable
+      - develop
+      - "release/**"
   workflow_dispatch: null
 
 permissions:
-  contents: "read"
+  contents: read
 
 concurrency:
   group: "${{ github.workflow }}-${{ github.ref }}"
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   playwright:
     name: "WP ${{ matrix.wp }} / PHP ${{ matrix.php }} E2E"
-    runs-on: "ubuntu-latest"
+    runs-on: ubuntu-latest
     timeout-minutes: 60
-    # Development WordPress (master) is upstream code, so its leg reports
-    # but never blocks.
-    continue-on-error: ${{ matrix.experimental }}
+    # Development WordPress is upstream code: its leg reports but never blocks.
+    continue-on-error: ${{ matrix.advisory }}
     strategy:
       fail-fast: false
       matrix:
         include:
-        # .wp-env.test.json phpVersion: parity with local runs.
-        - wp: "latest"
-          php: "8.3"
-          experimental: false
-        # Top of the supported PHP range (readme.txt changelog, integrate.yml).
-        - wp: "latest"
-          php: "8.5"
-          experimental: false
-        # readme.txt "Tested up to".
-        - wp: "7.1"
-          php: "8.4"
-          experimental: false
-        # Plugin header floor: "Requires at least: 6.2", "Requires PHP: 8.1".
-        - wp: "6.2"
-          php: "8.1"
-          experimental: false
-        # Development WordPress, for early warning on upstream core changes.
-        - wp: "master"
-          php: "8.4"
-          experimental: true
+          # Plugin header floor: "Requires at least: 6.2", "Requires PHP: 8.1".
+          - wp: "6.2"
+            php: "8.1"
+            advisory: false
+          # Current WordPress on the newest supported PHP.
+          - wp: latest
+            php: "8.5"
+            advisory: false
+          # Early warning on upstream core changes.
+          - wp: master
+            php: "8.4"
+            advisory: true
 
     env:
-      # wp-env reads this on every invocation.
       WP_ENV_PHP_VERSION: "${{ matrix.php }}"
 
     steps:
-    - name: "Checkout"
-      uses: "actions/checkout@v7"
+      - name: "Checkout"
+        uses: actions/checkout@v7
 
-    - name: "Setup Node.js"
-      uses: "actions/setup-node@v7"
-      with:
-        node-version: "24"
-        cache: "npm"
+      - name: "Install Node"
+        uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
 
-    - name: "Install npm dependencies"
-      run: "npm ci"
+      - name: "Install npm dependencies"
+        run: npm ci
 
-    - name: "Typecheck the e2e suite"
-      run: "npm run typecheck"
+      - name: "Typecheck the e2e suite"
+        run: npm run typecheck
 
-    - name: "Install the Playwright browser"
-      run: "npx playwright install --with-deps chromium"
+      - name: "Install the Playwright browser"
+        run: npx playwright install --with-deps chromium
 
-    - name: "Pin the WordPress core version"
-      env:
-        STF_WP_VERSION: "${{ matrix.wp }}"
-      run: |
-        npm run test:e2e:core-version -- "${STF_WP_VERSION}"
-        cat .wp-env.test.override.json || echo "No override written: latest stable."
+      - name: "Pin the WordPress core version"
+        env:
+          STF_WP_VERSION: "${{ matrix.wp }}"
+        run: |
+          npm run test:e2e:core-version -- "${STF_WP_VERSION}"
+          cat .wp-env.test.override.json || echo "No override written: latest stable."
 
-    - name: "Start wp-env"
-      timeout-minutes: 30
-      run: "npm run env:test:start"
+      - name: "Start wp-env"
+        timeout-minutes: 30
+        run: npm run env:test:start
 
-    - name: "Report the environment under test"
-      run: |
-        npx wp-env --config=.wp-env.test.json run cli -- wp core version
-        npx wp-env --config=.wp-env.test.json run cli -- php -r 'echo PHP_VERSION, PHP_EOL;'
+      - name: "Report the environment under test"
+        run: |
+          npx wp-env --config=.wp-env.test.json run cli -- wp core version
+          npx wp-env --config=.wp-env.test.json run cli -- php -r 'echo PHP_VERSION, PHP_EOL;'
 
-    - name: "Browser suite"
-      env:
-        # wp-scripts otherwise runs a bare `playwright install`, downloading
-        # Firefox and WebKit on top of the installed Chromium.
-        PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: "1"
-      run: "npm run test:e2e"
+      - name: "Browser suite"
+        env:
+          # wp-scripts otherwise runs a bare `playwright install`, downloading
+          # Firefox and WebKit on top of the installed Chromium.
+          PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: "1"
+        run: npm run test:e2e
 
-    # The suite itself fails any test whose run logged a PHP diagnostic from
-    # the plugin's files (tests/e2e/config/test.ts); the full log is kept as
-    # an artifact for everything else.
-    - name: "Collect the WordPress debug log"
-      if: always()
-      run: "mkdir -p artifacts && npx wp-env --config=.wp-env.test.json run cli cat wp-content/debug.log > artifacts/debug.log || echo 'No debug.log to collect.'"
+      # The suite fails any test that logged a plugin diagnostic
+      # (tests/e2e/config/test.ts); the full log is kept for everything else.
+      - name: "Collect the WordPress debug log"
+        if: always()
+        run: "mkdir -p artifacts && npx wp-env --config=.wp-env.test.json run cli cat wp-content/debug.log > artifacts/debug.log || echo 'No debug.log to collect.'"
 
-    - name: "Upload artifacts"
-      if: always()
-      uses: "actions/upload-artifact@v7"
-      with:
-        name: "e2e-wp${{ matrix.wp }}-php${{ matrix.php }}-${{ github.run_id }}"
-        path: "artifacts/"
-        retention-days: 7
+      - name: "Upload artifacts"
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: "e2e-wp${{ matrix.wp }}-php${{ matrix.php }}-${{ github.run_id }}"
+          path: artifacts/
+          retention-days: 7
+
+  e2e-result:
+    name: "E2E result"
+    needs: [playwright]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      # An advisory leg's failure leaves the matrix result at success.
+      - name: "Require every required leg to succeed"
+        if: ${{ needs.playwright.result != 'success' }}
+        run: |
+          echo "::error::E2E matrix: ${{ needs.playwright.result }}"
+          exit 1

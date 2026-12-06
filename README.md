@@ -92,7 +92,7 @@ Run `npm install` and the `npm run env:start` to boot up a local environment.
 
 The [Playwright](https://playwright.dev/) suite in `tests/e2e/` checks the plugin from the outside: it fetches real front-end pages, splits the HTML at `</head>`, and asserts which half each `<script id="{handle}-js">` printed in. It also drives the settings page, the per-post meta box, role permissions, and activation, deactivation and uninstall.
 
-**Requirements:** Docker, Node.js 24.18+ and npm 11.16+ (see `engines` in `package.json`).
+**Requirements:** Docker, Node.js 26.14+ and npm 11.16+ (see `engines` in `package.json`).
 
 ```sh
 npm install
