@@ -37,8 +37,10 @@
     "php-stubs/wordpress-stubs": "^7.1",
     "phpmd/phpmd": "^2.15",
     "phpmetrics/phpmetrics": "^2.8",
+    "mockery/mockery": "^1.6",
+    "staabm/annotate-pull-request-from-checkstyle": "^1.8",
     "wp-cli/i18n-command": "^3.1",
-    "staabm/annotate-pull-request-from-checkstyle": "^1.8"
+    "wp-phpunit/wp-phpunit": "^6.8"
   },
   "scripts": {
     "lint": [
@@ -51,10 +53,22 @@
       "./vendor/bin/phpunit"
     ],
     "phpunit:coverage": [
-      "./vendor/bin/phpunit --coverage-text"
+      "@php -dxdebug.mode=coverage ./vendor/bin/phpunit --coverage-text"
     ],
     "phpunit:coverage-html": [
-      "./vendor/bin/phpunit --coverage-html coverage"
+      "@php -dxdebug.mode=coverage ./vendor/bin/phpunit --coverage-html coverage"
+    ],
+    "phpunit:coverage-clover": [
+      "@php -dxdebug.mode=coverage ./vendor/bin/phpunit --coverage-clover coverage/php-clover.xml --coverage-text"
+    ],
+    "phpunit:integration": [
+      "./vendor/bin/phpunit -c tests/php/integration/phpunit.xml.dist"
+    ],
+    "test": [
+      "@phpunit"
+    ],
+    "test:integration": [
+      "@phpunit:integration"
     ],
     "phpcs": [
       "./vendor/bin/phpcs"
@@ -67,6 +81,12 @@
     ],
     "phpmd:ci": [
       "php -d error_reporting='E_ALL & ~E_DEPRECATED' ./vendor/bin/phpmd scripts-to-footer.php,uninstall.php,includes/ github phpmd.xml --baseline-file phpmd.baseline.xml"
+    ],
+    "phpmd:tests": [
+      "php -d error_reporting='E_ALL & ~E_DEPRECATED' ./vendor/bin/phpmd tests/php text phpmd.tests.xml"
+    ],
+    "phpmd:tests:ci": [
+      "php -d error_reporting='E_ALL & ~E_DEPRECATED' ./vendor/bin/phpmd tests/php github phpmd.tests.xml"
     ],
     "phpmetrics": [
       "php -d error_reporting='E_ALL & ~E_DEPRECATED' ./vendor/bin/phpmetrics --report-html=reports/metrics --report-json=reports/metrics.json scripts-to-footer.php,uninstall.php,includes/"

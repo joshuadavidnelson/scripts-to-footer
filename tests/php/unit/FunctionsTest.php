@@ -1,0 +1,127 @@
+<?php
+/**
+ * Tests for STF_Functions.
+ *
+ * @package Scripts_To_Footer
+ */
+
+/**
+ * Covers STF_Functions.
+ *
+ * @covers STF_Functions
+ * @covers STF_Functions::post_types_supported
+ * @covers STF_Functions::post_type_supported
+ * @covers STF_Functions::taxonomies_supported
+ * @covers STF_Functions::tax_supported
+ */
+class FunctionsTest extends TestCase {
+
+	/**
+	 * The default post types are page and post, and the filtered value is returned.
+	 *
+	 * @return void
+	 */
+	public function test_post_types_supported_returns_filtered_array() {
+		$this->stub_post_types( array( 'page', 'book' ) );
+
+		$this->assertSame( array( 'page', 'book' ), ( new STF_Functions() )->post_types_supported() );
+	}
+
+	/**
+	 * A non-array filter reply yields false.
+	 *
+	 * @return void
+	 */
+	public function test_post_types_supported_non_array_is_false() {
+		$this->stub_post_types( 'page' );
+
+		$this->assertFalse( ( new STF_Functions() )->post_types_supported() );
+	}
+
+	/**
+	 * Data provider for post_type_supported().
+	 *
+	 * @return array
+	 */
+	public static function provide_post_type_cases() {
+		return array(
+			'listed'           => array( array( 'page', 'book' ), 'book', true ),
+			'unlisted'         => array( array( 'page', 'book' ), 'post', false ),
+			'non-array filter' => array( 'page', 'page', false ),
+			'case sensitive'   => array( array( 'page' ), 'Page', false ),
+			'empty list'       => array( array(), 'page', false ),
+			'bool in list'     => array( array( 'page', true ), 'book', false ),
+			'int in list'      => array( array( 123 ), 123, false ),
+		);
+	}
+
+	/**
+	 * Post_type_supported() uses strict, string-only matching.
+	 *
+	 * @dataProvider provide_post_type_cases
+	 *
+	 * @param mixed $filtered The filter reply.
+	 * @param mixed $input    The post type passed in.
+	 * @param bool  $expected Expected result.
+	 * @return void
+	 */
+	public function test_post_type_supported( $filtered, $input, $expected ) {
+		$this->stub_post_types( $filtered );
+
+		$this->assertSame( $expected, ( new STF_Functions() )->post_type_supported( $input ) );
+	}
+
+	/**
+	 * The default taxonomies are category and post_tag, and the filtered value is returned.
+	 *
+	 * @return void
+	 */
+	public function test_taxonomies_supported_returns_filtered_array() {
+		$this->stub_taxonomies( array( 'genre' ) );
+
+		$this->assertSame( array( 'genre' ), ( new STF_Functions() )->taxonomies_supported() );
+	}
+
+	/**
+	 * A non-array filter reply yields false.
+	 *
+	 * @return void
+	 */
+	public function test_taxonomies_supported_non_array_is_false() {
+		$this->stub_taxonomies( null );
+
+		$this->assertFalse( ( new STF_Functions() )->taxonomies_supported() );
+	}
+
+	/**
+	 * Data provider for tax_supported().
+	 *
+	 * @return array
+	 */
+	public static function provide_tax_cases() {
+		return array(
+			'listed'           => array( array( 'category', 'genre' ), 'genre', true ),
+			'unlisted'         => array( array( 'category', 'genre' ), 'post_tag', false ),
+			'empty list'       => array( array(), 'category', false ),
+			'bool in list'     => array( array( 'category', true ), 'genre', false ),
+			'int in list'      => array( array( 123 ), 123, false ),
+			'non-array filter' => array( 'category', 'category', false ),
+		);
+	}
+
+	/**
+	 * Tax_supported() uses strict, string-only matching.
+	 *
+	 * @dataProvider provide_tax_cases
+	 *
+	 * @param mixed $filtered The filter reply.
+	 * @param mixed $input    The taxonomy passed in.
+	 * @param bool  $expected Expected result.
+	 * @return void
+	 */
+	public function test_tax_supported( $filtered, $input, $expected ) {
+		$this->stub_taxonomies( $filtered );
+
+		$this->assertSame( $expected, ( new STF_Functions() )->tax_supported( $input ) );
+	}
+}

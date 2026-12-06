@@ -21,6 +21,9 @@ jobs:
   tests:
     name: "Tests"
     uses: ./.github/workflows/tests.yml
+    permissions:
+      contents: read
+      actions: read
 
   ci-result:
     name: "CI result"

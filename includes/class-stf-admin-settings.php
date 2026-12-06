@@ -54,10 +54,11 @@ class STF_Admin_Settings {
 	 * Start up
 	 *
 	 * @since 0.6.0
+	 * @param STF_Functions|null $functions Optional shared helper instance; a new one is created when omitted.
 	 */
-	public function __construct() {
+	public function __construct( $functions = null ) {
 
-		$this->functions      = new STF_Functions();
+		$this->functions      = $functions instanceof STF_Functions ? $functions : new STF_Functions();
 		$this->settings_field = 'scripts-to-footer';
 	}
 
@@ -86,7 +87,8 @@ class STF_Admin_Settings {
 	public function create_admin_page() {
 
 		// Set class property.
-		$this->options = get_option( $this->settings_field, array() );
+		$options       = get_option( $this->settings_field, array() );
+		$this->options = is_array( $options ) ? $options : array();
 		?>
 		<div class="wrap">
 			<h2>Scripts to Footer Settings</h2>
@@ -357,11 +359,16 @@ class STF_Admin_Settings {
 		if ( is_array( $post_types ) ) {
 			echo '<ul>';
 			foreach ( $post_types as $post_type ) {
+				$obj = get_post_type_object( $post_type );
+
+				// A filtered-in post type that is not registered has no label to show.
+				if ( ! isset( $obj->labels->singular_name ) ) {
+					continue;
+				}
+
 				if ( ! isset( $this->options[ "stf_exclude_{$post_type}_archive" ] ) ) {
 					$this->options[ "stf_exclude_{$post_type}_archive" ] = 0;
 				}
-
-				$obj = get_post_type_object( $post_type );
 
 				$field_id = "stf_exclude_{$post_type}_archive";
 				echo '<li><input type="checkbox" id="' . esc_attr( $field_id ) . '" name="' . esc_attr( $this->settings_field . "[{$field_id}]" ) . '" ' . checked( $this->options[ $field_id ], 1, false ) . ' value="1"><label for="' . esc_attr( $field_id ) . '">' . esc_html( $obj->labels->singular_name ) . ' </label></li>';
@@ -382,11 +389,16 @@ class STF_Admin_Settings {
 		if ( is_array( $taxes ) ) {
 			echo '<ul>';
 			foreach ( $taxes as $taxonomy ) {
+				$obj = get_taxonomy( $taxonomy );
+
+				// A filtered-in taxonomy that is not registered has no label to show.
+				if ( ! isset( $obj->labels->singular_name ) ) {
+					continue;
+				}
+
 				if ( ! isset( $this->options[ "stf_exclude_{$taxonomy}_archive" ] ) ) {
 					$this->options[ "stf_exclude_{$taxonomy}_archive" ] = 0;
 				}
-
-				$obj = get_taxonomy( $taxonomy );
 
 				$field_id = "stf_exclude_{$taxonomy}_archive";
 				echo '<li><input type="checkbox" id="' . esc_attr( $field_id ) . '" name="' . esc_attr( $this->settings_field . "[{$field_id}]" ) . '" ' . checked( $this->options[ $field_id ], 1, false ) . ' value="1"><label for="' . esc_attr( $field_id ) . '">' . esc_html( $obj->labels->singular_name ) . ' </label></li>';
