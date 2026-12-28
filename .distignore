@@ -3,6 +3,7 @@
 /.github
 /.gitattributes
 /.gitignore
+/.nvmrc
 /.distignore
 
 # WordPress.org assets, deployed separately to SVN assets/
