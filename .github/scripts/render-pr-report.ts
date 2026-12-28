@@ -2,14 +2,14 @@
  * Renders the "PR Report" sticky comment: code metric and coverage deltas.
  *
  * Called by the report job in .github/workflows/ci.yml, which downloads the
- * report-* artifacts the Quality and Tests workflows upload. A section is left
+ * report-* artifacts the other jobs upload. A section is left
  * out when its artifact is absent. Needs `npm ci --omit=dev` first.
  *
  *   node .github/scripts/render-pr-report.ts
  *
  * Environment: HEAD_SHA, BASE_SHA and RUN_URL (required); REPORTS_DIR (default
  * reports), THRESHOLDS (default quality-thresholds.json), OUTPUT (default
- * <REPORTS_DIR>/pr-report.md), QUALITY_RESULT and TESTS_RESULT.
+ * <REPORTS_DIR>/pr-report.md).
  */
 
 import fs from 'node:fs';
@@ -52,7 +52,7 @@ export function loadReports( dir: string, thresholds: Thresholds ): { metrics: M
 	const head = readJson( 'metrics-summary.json' );
 	const metrics = head ? { head, base: readJson( 'base-summary.json' ) ?? {}, max: thresholds.metrics?.max ?? {} } : null;
 
-	// Absent until the Tests workflow uploads report-coverage.
+	// Absent when the coverage job didn't upload it.
 	const headClover = findReport( dir, 'report-coverage', 'php-clover.xml' );
 	const baseClover = findReport( dir, 'report-coverage', 'php-base-clover.xml' );
 	const coverage = headClover
@@ -79,8 +79,6 @@ if ( import.meta.main ) {
 			headSha: env.HEAD_SHA as string,
 			baseSha: env.BASE_SHA as string,
 			runUrl: env.RUN_URL as string,
-			qualityResult: env.QUALITY_RESULT,
-			testsResult: env.TESTS_RESULT,
 		} );
 		fs.writeFileSync( env.OUTPUT ?? path.join( reportsDir, 'pr-report.md' ), body );
 		if ( env.GITHUB_STEP_SUMMARY ) {

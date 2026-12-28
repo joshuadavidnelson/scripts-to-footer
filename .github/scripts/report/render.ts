@@ -17,28 +17,22 @@ export interface PrReportInput {
 	readonly baseSha: string;
 	/** Link to the workflow run holding the report artifacts. */
 	readonly runUrl: string;
-	/** Result of the Quality workflow job (success, failure, ...). */
-	readonly qualityResult?: string | undefined;
-	/** Result of the Tests workflow job. */
-	readonly testsResult?: string | undefined;
 }
 
 /**
  * Assembles the full PR Report comment from whichever sections have data.
  *
- * @param input Section data, SHAs, run URL and job results.
+ * @param input Section data, SHAs and run URL.
  * @return Markdown body.
  */
-export function renderPrReport( { metrics, coverage, headSha, baseSha, runUrl, qualityResult, testsResult }: PrReportInput ): string {
+export function renderPrReport( { metrics, coverage, headSha, baseSha, runUrl }: PrReportInput ): string {
 	const sections = [ metrics && renderMetricsSection( metrics ), coverage && renderCoverageSection( coverage ) ].filter( Boolean );
-	const skipped = testsResult === 'skipped' && qualityResult === 'failure' ? [ '> ⏭️ Tests skipped because Quality failed.', '' ] : [];
 
 	return [
 		'## 📊 PR Report',
 		'',
 		`\`${ baseSha.slice( 0, 7 ) }\` (base) → \`${ headSha.slice( 0, 7 ) }\` (PR)`,
 		'',
-		...skipped,
 		...sections.flatMap( ( section ) => [ section, '' ] ),
 		`<sub>Report data is attached to [the CI run](${ runUrl }) as \`report-*\` artifacts.</sub>`,
 	].join( '\n' );
