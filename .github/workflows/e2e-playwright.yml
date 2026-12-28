@@ -1,43 +1,25 @@
 name: "E2E Tests"
 
 on:
-  pull_request:
-    branches:
-      - stable
-      - develop
-      - "release/**"
-  workflow_dispatch: null
+  workflow_call:
+    inputs:
+      targets:
+        description: "WordPress and PHP versions to test, as a JSON list."
+        type: "string"
+        required: true
 
 permissions:
-  contents: read
-
-concurrency:
-  group: "${{ github.workflow }}-${{ github.ref }}"
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  contents: "read"
 
 jobs:
   playwright:
     name: "WP ${{ matrix.wp }} / PHP ${{ matrix.php }} E2E"
     runs-on: ubuntu-latest
     timeout-minutes: 60
-    # Development WordPress is upstream code: its leg reports but never blocks.
-    continue-on-error: ${{ matrix.advisory }}
     strategy:
       fail-fast: false
       matrix:
-        include:
-          # Plugin header floor: "Requires at least: 6.2", "Requires PHP: 8.1".
-          - wp: "6.2"
-            php: "8.1"
-            advisory: false
-          # Current WordPress on the newest supported PHP.
-          - wp: latest
-            php: "8.5"
-            advisory: false
-          # Early warning on upstream core changes.
-          - wp: master
-            php: "8.4"
-            advisory: true
+        include: "${{ fromJSON(inputs.targets) }}"
 
     env:
       WP_ENV_PHP_VERSION: "${{ matrix.php }}"
@@ -97,17 +79,3 @@ jobs:
           name: "e2e-wp${{ matrix.wp }}-php${{ matrix.php }}-${{ github.run_id }}"
           path: artifacts/
           retention-days: 7
-
-  e2e-result:
-    name: "E2E result"
-    needs: [playwright]
-    if: always()
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    steps:
-      # An advisory leg's failure leaves the matrix result at success.
-      - name: "Require every required leg to succeed"
-        if: ${{ needs.playwright.result != 'success' }}
-        run: |
-          echo "::error::E2E matrix: ${{ needs.playwright.result }}"
-          exit 1

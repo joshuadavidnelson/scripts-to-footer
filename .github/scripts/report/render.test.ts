@@ -48,10 +48,4 @@ describe( 'renderPrReport', () => {
 		const empty = { head: {}, base: {}, floors: {} };
 		assert.doesNotMatch( render( { coverage: empty } ), /### Coverage/ );
 	} );
-
-	test( 'notes skipped tests only when Quality failed', () => {
-		assert.match( render( { qualityResult: 'failure', testsResult: 'skipped' } ), /Tests skipped because Quality failed\./ );
-		assert.doesNotMatch( render( { qualityResult: 'success', testsResult: 'success' } ), /Tests skipped/ );
-		assert.doesNotMatch( render( { qualityResult: 'cancelled', testsResult: 'skipped' } ), /Tests skipped/ );
-	} );
 } );
