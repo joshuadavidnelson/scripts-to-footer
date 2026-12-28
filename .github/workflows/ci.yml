@@ -1,0 +1,195 @@
+name: "CI"
+
+on:
+  pull_request: null
+  push:
+    branches:
+      - "stable"
+
+permissions:
+  contents: "read"
+
+concurrency:
+  group: "${{ github.workflow }}-${{ github.ref }}"
+  # The deploy needs a finished run for the commit it ships.
+  cancel-in-progress: "${{ github.event_name == 'pull_request' }}"
+
+jobs:
+  quality:
+    name: "Quality"
+    runs-on: "ubuntu-latest"
+    timeout-minutes: 15
+    steps:
+      - name: "Checkout"
+        uses: "actions/checkout@v7"
+
+      - name: "Install PHP"
+        uses: "shivammathur/setup-php@c91f2a269170e088f7ac26baf75b2ed61772ce8a" # 2.41.0
+        with:
+          php-version: "8.4"
+          coverage: "none"
+
+      - name: "Install Composer packages"
+        uses: "ramsey/composer-install@65e4f84970763564f46a70b8a54b90d033b3bdda" # 4.0.0
+
+      - name: "PHP_CodeSniffer"
+        # Naming bash turns on pipefail, so phpcs's own exit status counts.
+        shell: "bash"
+        run: "./vendor/bin/phpcs -q --report=checkstyle | ./vendor/bin/cs2pr"
+
+      - name: "PHPStan"
+        if: "${{ !cancelled() }}"
+        run: "./vendor/bin/phpstan analyse --memory-limit=2048M --no-progress --error-format=github"
+
+      - name: "PHPMD"
+        if: "${{ !cancelled() }}"
+        run: "composer phpmd:ci"
+
+      - name: "Install Node"
+        if: "${{ !cancelled() }}"
+        uses: "actions/setup-node@v7"
+        with:
+          node-version-file: ".nvmrc"
+          cache: "npm"
+
+      - name: "Install npm packages"
+        if: "${{ !cancelled() }}"
+        run: "npm ci --ignore-scripts --no-audit --no-fund"
+
+      - name: "Compare the translation template with the source strings"
+        if: "${{ !cancelled() }}"
+        run: "node .github/scripts/check-pot.ts scripts-to-footerphp"
+
+      - name: "Test the CI scripts"
+        if: "${{ !cancelled() }}"
+        run: |
+          npm run ci:typecheck
+          npm run ci:test
+
+      # After the linters, which would scan it too.
+      - name: "Checkout the base branch for comparison"
+        if: "${{ github.event_name == 'pull_request' }}"
+        uses: "actions/checkout@v7"
+        with:
+          ref: "${{ github.event.pull_request.base.sha }}"
+          path: ".base"
+          persist-credentials: false
+
+      - name: "Measure the code metrics"
+        if: "${{ github.event_name == 'pull_request' }}"
+        run: "composer phpmetrics-summary"
+
+      # The pull request's own phpmetrics measures the base sources, so both
+      # sides are measured by the same tool and the base never runs code.
+      - name: "Measure the base branch's code metrics"
+        if: "${{ github.event_name == 'pull_request' }}"
+        continue-on-error: true
+        run: "composer phpmetrics-summary:base"
+
+      - name: "Upload the metrics for the report"
+        if: "${{ github.event_name == 'pull_request' }}"
+        uses: "actions/upload-artifact@v7"
+        with:
+          name: "report-metrics"
+          path: |
+            reports/metrics-summary.json
+            reports/base-summary.json
+          if-no-files-found: "ignore"
+          retention-days: 14
+
+  php:
+    name: "PHP ${{ matrix.php }}"
+    runs-on: "ubuntu-latest"
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        # The oldest and newest supported versions.
+        php: ["8.1", "8.5"]
+    steps:
+      - name: "Checkout"
+        uses: "actions/checkout@v7"
+
+      - name: "Install PHP"
+        uses: "shivammathur/setup-php@c91f2a269170e088f7ac26baf75b2ed61772ce8a" # 2.41.0
+        with:
+          php-version: "${{ matrix.php }}"
+          coverage: "none"
+
+      - name: "Install Composer packages"
+        uses: "ramsey/composer-install@65e4f84970763564f46a70b8a54b90d033b3bdda" # 4.0.0
+
+      - name: "Lint"
+        run: "composer lint"
+
+  plugin-check:
+    name: "Plugin Check"
+    uses: "./.github/workflows/plugin-check.yml"
+    with:
+      # Fails from the day of a WordPress release, whatever the code. weekly.yml reports it.
+      ignore-codes: "outdated_tested_upto_header"
+
+  # The check to require in the ruleset. A new job has to be added to its needs.
+  ci-result:
+    name: "CI result"
+    needs: ["quality", "php", "plugin-check"]
+    # GitHub skips this job when another fails, and counts a skipped check as passing.
+    if: "always()"
+    runs-on: "ubuntu-latest"
+    timeout-minutes: 5
+    steps:
+      - name: "Require every job to succeed"
+        env:
+          NEEDS: "${{ toJSON(needs) }}"
+        run: |
+          jq -r 'to_entries[] | "\(.key): \(.value.result)"' <<< "$NEEDS"
+          jq -e 'length > 0 and all(.[]; .result == "success")' <<< "$NEEDS" > /dev/null || {
+            echo "::error::A job above failed, was cancelled or was skipped."
+            exit 1
+          }
+
+  report:
+    name: "PR report"
+    needs: ["quality"]
+    if: always() && github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      pull-requests: write
+    steps:
+      - name: "Checkout"
+        uses: actions/checkout@v7
+
+      - name: "Install Node"
+        uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - name: "Install dependencies"
+        run: npm ci --omit=dev --ignore-scripts --no-audit --no-fund
+
+      - name: "Download report sections"
+        uses: actions/download-artifact@v8
+        with:
+          pattern: report-*
+          path: reports
+
+      - name: "Render the report"
+        env:
+          REPORTS_DIR: reports
+          OUTPUT: reports/pr-report.md
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: node .github/scripts/render-pr-report.ts
+
+      - name: "Post the report"
+        # A pull_request run from a fork gets a read-only token, so posting
+        # is not possible there. That is a missing comment, not a broken build.
+        continue-on-error: true
+        uses: marocchino/sticky-pull-request-comment@c3e6139e1aa911ef0265c0fbefdcf036f68acdfe # 4.0.2
+        with:
+          header: pr-report
+          path: reports/pr-report.md

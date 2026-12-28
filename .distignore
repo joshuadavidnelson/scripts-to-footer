@@ -3,6 +3,7 @@
 /.github
 /.gitattributes
 /.gitignore
+/.nvmrc
 /.distignore
 
 # WordPress.org assets, deployed separately to SVN assets/
@@ -29,3 +30,9 @@
 /CHANGELOG.md
 /code-of-conduct.md
 /contributing.md
+
+# Quality tooling and its output
+/phpmd.xml
+/phpmd.baseline.xml
+/quality-thresholds.json
+/reports/

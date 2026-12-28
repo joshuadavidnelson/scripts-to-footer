@@ -34,7 +34,11 @@
     "johnbillion/wp-compat": "^3.0",
     "sirbrillig/phpcs-variable-analysis": "^3.0",
     "squizlabs/php_codesniffer": "^3.7",
-    "php-stubs/wordpress-stubs": "^7.1"
+    "php-stubs/wordpress-stubs": "^7.1",
+    "phpmd/phpmd": "^2.15",
+    "phpmetrics/phpmetrics": "^2.8",
+    "wp-cli/i18n-command": "^3.1",
+    "staabm/annotate-pull-request-from-checkstyle": "^1.8"
   },
   "scripts": {
     "lint": [
@@ -57,6 +61,25 @@
     ],
     "phpcbf": [
       "./vendor/bin/phpcbf"
+    ],
+    "phpmd": [
+      "php -d error_reporting='E_ALL & ~E_DEPRECATED' ./vendor/bin/phpmd scripts-to-footer.php,uninstall.php,includes/ text phpmd.xml --baseline-file phpmd.baseline.xml"
+    ],
+    "phpmd:ci": [
+      "php -d error_reporting='E_ALL & ~E_DEPRECATED' ./vendor/bin/phpmd scripts-to-footer.php,uninstall.php,includes/ github phpmd.xml --baseline-file phpmd.baseline.xml"
+    ],
+    "phpmetrics": [
+      "php -d error_reporting='E_ALL & ~E_DEPRECATED' ./vendor/bin/phpmetrics --report-html=reports/metrics --report-json=reports/metrics.json scripts-to-footer.php,uninstall.php,includes/"
+    ],
+    "phpmetrics-summary:base": [
+      "php -d error_reporting='E_ALL & ~E_DEPRECATED' ./vendor/bin/phpmetrics --composer=false --report-summary-json=reports/base-summary.json .base/scripts-to-footer.php,.base/uninstall.php,.base/includes"
+    ],
+    "phpmetrics-summary": [
+      "@php -r \"is_dir('reports') || mkdir('reports', 0777, true);\"",
+      "php -d error_reporting='E_ALL & ~E_DEPRECATED' ./vendor/bin/phpmetrics --composer=false --report-summary-json=reports/metrics-summary.json scripts-to-footer.php,uninstall.php,includes/"
+    ],
+    "make-pot": [
+      "./vendor/bin/wp i18n make-pot . languages/scripts-to-footerphp.pot --slug=scripts-to-footerphp"
     ]
   },
   "prefer-stable": true,
@@ -65,6 +88,9 @@
       "composer/installers": true,
       "dealerdirect/phpcodesniffer-composer-installer": true,
       "phpstan/extension-installer": true
+    },
+    "platform": {
+      "php": "8.1.99"
     }
   }
 }

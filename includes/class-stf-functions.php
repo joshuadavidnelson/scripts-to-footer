@@ -100,34 +100,4 @@ class STF_Functions {
 			return false;
 		}
 	}
-
-	/**
-	 * Log any errors, if debug mode is on.
-	 *
-	 * @since 0.6.0
-	 * @param mixed $message the message to be logged.
-	 * @return void
-	 */
-	public function log_me( $message ) {
-
-		if ( $this->debug() ) {
-			if ( is_array( $message ) || is_object( $message ) ) {
-				error_log( 'Scripts-to-Footer Plugin Error: ' . print_r( $message, true ) ); // phpcs:ignore WordPress.PHP.DevelopmentFunctions.error_log_error_log, WordPress.PHP.DevelopmentFunctions.error_log_print_r -- Opt-in logging, only runs when STF_DEBUG is enabled.
-			} else {
-				error_log( 'Scripts-to-Footer Plugin Error: ' . $message ); // phpcs:ignore WordPress.PHP.DevelopmentFunctions.error_log_error_log -- Opt-in logging, only runs when STF_DEBUG is enabled.
-			}
-		}
-	}
-
-	/**
-	 * Check to see if we're in a debug mode.
-	 *
-	 * @since 0.6.0
-	 * @return bool
-	 */
-	private function debug() {
-
-		return ( defined( 'WP_DEBUG' ) && WP_DEBUG )
-				&& ( defined( 'STF_DEBUG' ) && STF_DEBUG );
-	}
 }

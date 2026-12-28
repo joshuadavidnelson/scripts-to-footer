@@ -1,0 +1,18 @@
+{
+  "coverage": {
+    "php": {
+      "lines": 90,
+      "methods": 90
+    }
+  },
+  "metrics": {
+    "max": {
+      "critical": 0,
+      "error": 0,
+      "avgCyclomaticComplexityByClass": 11.0,
+      "logicalLinesByMethod": 14,
+      "lackCohesionOfMethods": 2.5,
+      "avgEfferentCoupling": 2
+    }
+  }
+}
