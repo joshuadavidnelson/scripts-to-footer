@@ -5,6 +5,9 @@
  * specs visit, keyed by slug, so any spec can call it in `beforeAll` and get
  * the same ids back regardless of run order. `ContentTracker` covers
  * spec-specific content and guarantees cleanup.
+ *
+ * tests/bin/seed-multisite-site.php creates the same baseline content on the
+ * multisite network. Change both together.
  */
 import type { RequestUtils } from '@wordpress/e2e-test-utils-playwright';
 

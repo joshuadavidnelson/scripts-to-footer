@@ -7,7 +7,7 @@
 #   /second/  plugin active
 #   /third/   plugin inactive
 #
-# Every site has a post at the slug `stf-network-post`. The user
+# Every site gets the content in seed-multisite-site.php. The user
 # `stfsiteadmin` administers /second/ only and is not a super admin.
 
 set -euo pipefail
@@ -31,11 +31,7 @@ done
 
 for url in "$main" "$main/second" "$main/third"; do
 	wp theme activate "$theme" --url="$url"
-	if [ -z "$(wp post list --name=stf-network-post --field=ID --url="$url")" ]; then
-		wp post create --post_title="STF Network Post" --post_name=stf-network-post --post_status=publish --url="$url"
-	fi
-	# Clear what a run that died partway may have left behind.
-	wp eval "delete_option( 'scripts-to-footer' ); delete_post_meta_by_key( 'stf_exclude' );" --url="$url"
+	wp eval-file "$(dirname "$0")/seed-multisite-site.php" --user=admin --url="$url"
 done
 
 wp plugin deactivate "$plugin" --network

@@ -14,9 +14,9 @@ export type Site = keyof typeof SITES;
 /** Administers `second` only, and is not a super admin. */
 export const SITE_ADMIN = { username: 'stfsiteadmin', password: 'stf-siteadmin-password' };
 
-/** The seeded post that every site has. */
+/** The baseline post, which every site has. */
 export function networkPostUrl( site: Site ): string {
-	return `${ SITES[ site ] }?name=stf-network-post`;
+	return `${ SITES[ site ] }?name=stf-e2e-post`;
 }
 
 /**
