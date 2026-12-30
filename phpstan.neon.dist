@@ -7,3 +7,4 @@ parameters:
 	paths:
 		- scripts-to-footer.php
 		- includes/
+		- src/

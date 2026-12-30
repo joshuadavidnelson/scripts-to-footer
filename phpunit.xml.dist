@@ -17,6 +17,7 @@
     <coverage cacheDirectory=".phpunit.cache/code-coverage">
         <include>
             <directory suffix=".php">includes/</directory>
+            <directory suffix=".php">src/</directory>
             <file>uninstall.php</file>
         </include>
         <exclude>

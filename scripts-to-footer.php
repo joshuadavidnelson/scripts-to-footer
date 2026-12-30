@@ -50,6 +50,14 @@ if ( ! defined( 'STF_VERSION' ) ) {
 }
 
 /**
+ * The autoloader for the plugin's namespaced classes in src/.
+ *
+ * Composer's autoloader maps the same namespace; this keeps the plugin
+ * working on installs that ship without the vendor directory.
+ */
+require_once __DIR__ . '/src/autoload.php';
+
+/**
  * The code that runs during plugin activation.
  * This action is documented in includes/class-stf-activator.php
  */

@@ -151,6 +151,59 @@ class TestCase extends \Yoast\PHPUnitPolyfills\TestCases\TestCase {
 	}
 
 	/**
+	 * Lets the classifier filter, which every is_included() call fires, pass the classifier through.
+	 *
+	 * @return void
+	 */
+	protected function stub_classifier_filter() {
+		WP_Mock::onFilter( 'stf_context_classifier' )->with( array( WP_Mock\Functions::type( \ScriptsToFooter\Request\Classifier::class ), 'detect' ) )->reply(
+			new WP_Mock\InvokedFilterValue(
+				function ( $classifier ) {
+					return $classifier;
+				}
+			)
+		);
+	}
+
+	/**
+	 * Stubs the main stf_include filter: it receives the plugin's decision and a Context,
+	 * and replies $reply, or the decision it was given when no reply is passed.
+	 *
+	 * The decision is a bool, which WP_Mock cannot match by type, so both values are stubbed.
+	 *
+	 * @param mixed ...$reply Optionally, what the filter returns instead of the decision.
+	 * @return void
+	 */
+	protected function stub_include_filter( ...$reply ) {
+		// One matcher for both, since WP_Mock keeps a single matcher per class.
+		$any_context = WP_Mock\Functions::type( \ScriptsToFooter\Request\Context::class );
+		foreach ( array( true, false ) as $decision ) {
+			WP_Mock::onFilter( 'stf_include' )->with( $decision, $any_context )->reply(
+				new WP_Mock\InvokedFilterValue(
+					function ( $decision, $context ) use ( $reply ) {
+						$this->assertInstanceOf( \ScriptsToFooter\Request\Context::class, $context );
+
+						return $reply ? $reply[0] : $decision;
+					}
+				)
+			);
+		}
+	}
+
+	/**
+	 * Builds STF_Public for a test that decides a request through is_included(), with the
+	 * classifier and main filters passing their values through.
+	 *
+	 * @return STF_Public
+	 */
+	protected function make_public_for_includes() {
+		$this->stub_classifier_filter();
+		$this->stub_include_filter();
+
+		return new STF_Public();
+	}
+
+	/**
 	 * Stubs the supported post types filter, asserting it receives the documented default.
 	 *
 	 * @param mixed $reply The value the filter returns.

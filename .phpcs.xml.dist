@@ -34,8 +34,13 @@
 				<element value="stf_"/>
 				<element value="STF_"/>
 				<element value="scripts_to_footer"/>
+				<element value="ScriptsToFooter"/>
 			</property>
 		</properties>
+	</rule>
+	<!-- Namespaced classes in src/ follow PSR-4 file names. -->
+	<rule ref="WordPress.Files.FileName">
+		<exclude-pattern>/src/</exclude-pattern>
 	</rule>
 	<rule ref="WordPress.WP.I18n">
 		<properties>

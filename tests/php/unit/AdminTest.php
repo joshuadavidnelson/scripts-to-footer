@@ -383,7 +383,7 @@ class AdminTest extends TestCase {
 	/**
 	 * Provides stored meta values and whether the box renders checked.
 	 *
-	 * Any truthy value renders checked, matching STF_Public::stf_includes().
+	 * Any truthy value renders checked, matching STF_Public::is_included().
 	 *
 	 * @return array
 	 */

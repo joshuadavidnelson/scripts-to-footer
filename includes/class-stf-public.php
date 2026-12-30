@@ -33,6 +33,33 @@ class STF_Public {
 	protected $functions;
 
 	/**
+	 * Reads the plugin's options.
+	 *
+	 * @since  0.7.5
+	 * @access private
+	 * @var    \ScriptsToFooter\Settings\Options $options The option reader.
+	 */
+	private $options;
+
+	/**
+	 * Describes the current request.
+	 *
+	 * @since  0.7.5
+	 * @access private
+	 * @var    \ScriptsToFooter\Request\Classifier $classifier The request classifier.
+	 */
+	private $classifier;
+
+	/**
+	 * Decides whether the plugin applies to a request.
+	 *
+	 * @since  0.7.5
+	 * @access private
+	 * @var    \ScriptsToFooter\Policy\InclusionPolicy $policy The inclusion policy.
+	 */
+	private $policy;
+
+	/**
 	 * Scripts to remain in the head.
 	 *
 	 * @since  0.7.0
@@ -49,7 +76,10 @@ class STF_Public {
 	 */
 	public function __construct( $functions = null ) {
 
-		$this->functions = $functions instanceof STF_Functions ? $functions : new STF_Functions();
+		$this->functions  = $functions instanceof STF_Functions ? $functions : new STF_Functions();
+		$this->options    = new \ScriptsToFooter\Settings\Options();
+		$this->classifier = new \ScriptsToFooter\Request\Classifier();
+		$this->policy     = new \ScriptsToFooter\Policy\InclusionPolicy( $this->options, $this->functions );
 	}
 
 	/**
@@ -60,7 +90,7 @@ class STF_Public {
 	public function set_header_scripts() {
 
 		// automatically include jquery in the head if the option is selected.
-		$exclude      = stf_get_option( 'stf_jquery_header', false );
+		$exclude      = $this->options->get( 'stf_jquery_header', false );
 		$head_scripts = $exclude ? array( 'jquery' ) : array();
 
 		/**
@@ -129,195 +159,28 @@ class STF_Public {
 	/**
 	 * Determining if the current page is included, via a filter.
 	 *
+	 * The plugin decides first (supported types, exclusion options and meta, and the
+	 * stf_{type} and stf_{post_type} filters), then the main filter can change that.
+	 *
 	 * @since 0.6.0
-	 * @return bool Default is true.
+	 * @return bool True to move the scripts, false to skip the page.
 	 */
 	public function is_included() {
+
+		$context = $this->classifier->classify();
 
 		/**
 		 * The main filter for including a page in the plugin's functionality.
 		 *
+		 * It receives the plugin's own decision, whatever its priority, and can flip it
+		 * either way.
+		 *
 		 * @since 0.6.0
-		 * @param bool $include true to move the scripts, false to skip the page.
+		 * @since 0.7.5 Receives the plugin's decision and a context object describing the request.
+		 * @param bool                                 $include true to move the scripts, false to skip the page.
+		 * @param \ScriptsToFooter\Request\Context $context The request.
 		 * @return bool
 		 */
-		return (bool) apply_filters( 'stf_include', true );
-	}
-
-	/**
-	 * Runs the various template checks and returns true/false.
-	 *
-	 * @since 0.6.0
-	 * @return bool
-	 */
-	public function stf_includes() {
-
-		// Singular page or post type.
-		if ( is_singular() || is_page() ) {
-			return $this->singular_includes();
-		}
-
-		$type = $this->template_type();
-		if ( false === $type ) {
-			return false;
-		}
-
-		/**
-		 * Filter to *exclude* a type of page, return the opposite.
-		 *
-		 * @since 0.2.0
-		 * @param bool $exclude return true disable the plugin.
-		 */
-		$exclude = stf_get_option( "stf_exclude_{$type}", false );
-		$include = ! $exclude;
-
-		/**
-		 * Filter to include the template, true to move the scripts, false to not.
-		 *
-		 * @since 0.6.0
-		 * @param bool $include true to include, false to not.
-		 */
-		return apply_filters( "stf_{$type}", $include );
-	}
-
-	/**
-	 * Check a singular post or page against the plugin's exclusions.
-	 *
-	 * @since 0.7.5
-	 * @return bool
-	 */
-	private function singular_includes() {
-
-		// Make sure we can grab the page/post id.
-		$queried_object_id = get_queried_object_id();
-		if ( ! absint( $queried_object_id ) ) {
-			return false;
-		}
-
-		// See if post type is supported, if not bail.
-		$post_type = get_post_type( $queried_object_id );
-		if ( ! $post_type || false === $this->functions->post_type_supported( $post_type ) ) {
-			return false;
-		}
-
-		if ( $this->is_excluded_by_meta( $queried_object_id ) ) {
-			return false;
-		}
-
-		/**
-		 * Allow override of plugin functionality based on post type.
-		 *
-		 * @since 0.6.0
-		 * @param bool $exclude           defaults to true, which runs the plugin.
-		 * @param int  $queried_object_id the current object id.
-		 */
-		return apply_filters( "stf_{$post_type}", true, $queried_object_id );
-	}
-
-	/**
-	 * Check whether the post is excluded by its meta value or the deprecated filter.
-	 *
-	 * Pre-0.6 versions stored the literal string 'on' when the exclude box was checked,
-	 * current versions store 1. Both are truthy, so one cast covers both. The deprecated
-	 * 'scripts_to_footer_exclude_page' filter excludes the post for any truthy return value,
-	 * and is only run when the meta does not already exclude it.
-	 *
-	 * @since 0.7.5
-	 * @param int $post_id The post id.
-	 * @return bool
-	 */
-	private function is_excluded_by_meta( $post_id ) {
-
-		$exclude_page = get_post_meta( $post_id, 'stf_exclude', true );
-
-		return (bool) $exclude_page || (bool) apply_filters_deprecated( 'scripts_to_footer_exclude_page', array( null, $post_id ), '0.6.0', 'stf_{$post_type}' );
-	}
-
-	/**
-	 * Get the template type slug for the current non-singular request.
-	 *
-	 * @since 0.7.5
-	 * @return string|false The type slug, or false if the page is not supported.
-	 */
-	private function template_type() {
-
-		$simple_types = array(
-			'home'           => 'is_home',
-			'search'         => 'is_search',
-			'404'            => 'is_404',
-			'author_archive' => 'is_author',
-		);
-		foreach ( $simple_types as $type => $condition ) {
-			if ( $condition() ) {
-				return $type;
-			}
-		}
-
-		if ( is_category() ) {
-			return $this->taxonomy_type( 'category' );
-		}
-
-		if ( is_tag() ) {
-			return $this->taxonomy_type( 'post_tag' );
-		}
-
-		if ( is_tax() ) {
-			return $this->queried_taxonomy_type();
-		}
-
-		if ( is_post_type_archive() ) {
-			return $this->post_type_archive_type();
-		}
-
-		// Generic archives (date, etc), otherwise unsupported.
-		return is_archive() ? 'archive' : false;
-	}
-
-	/**
-	 * Get the archive type slug for a taxonomy, if the taxonomy is supported.
-	 *
-	 * @since 0.7.5
-	 * @param string $taxonomy The taxonomy name.
-	 * @return string|false
-	 */
-	private function taxonomy_type( $taxonomy ) {
-
-		return $this->functions->tax_supported( $taxonomy ) ? "{$taxonomy}_archive" : false;
-	}
-
-	/**
-	 * Get the archive type slug for the currently queried taxonomy.
-	 *
-	 * @since 0.7.5
-	 * @return string|false
-	 */
-	private function queried_taxonomy_type() {
-
-		$taxonomy = get_query_var( 'taxonomy' );
-		if ( ! $taxonomy ) {
-			return false;
-		}
-
-		$tax = get_taxonomy( $taxonomy );
-		if ( ! isset( $tax->name ) ) {
-			return false;
-		}
-
-		return $this->taxonomy_type( $tax->name );
-	}
-
-	/**
-	 * Get the archive type slug for the current post type archive.
-	 *
-	 * @since 0.7.5
-	 * @return string|false
-	 */
-	private function post_type_archive_type() {
-
-		// The queried object is the post type itself, not the first post in the loop.
-		$queried   = get_queried_object();
-		$post_type = isset( $queried->name ) ? $queried->name : '';
-
-		return $this->functions->post_type_supported( $post_type ) ? "{$post_type}_archive" : false;
+		return (bool) apply_filters( 'stf_include', $this->policy->decide( $context ), $context );
 	}
 }
