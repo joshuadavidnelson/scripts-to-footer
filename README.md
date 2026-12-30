@@ -123,6 +123,10 @@ A second environment, defined in `.wp-env.multisite.json`, runs a multisite netw
 
 Sign in as `admin` / `password` (super admin), or as `stfsiteadmin` / `stf-siteadmin-password`, who administers `/second/` only. The network has three sites: the main site and `/second/` with the plugin active, and `/third/` without it.
 
+Each site starts with one extra post, "STF Network Post", and the Twenty Twenty-One theme. The test fixtures also enqueue sample scripts on every site, so you can see where scripts print. Posts, terms and users for the other roles are added the first time the tests run.
+
+Every start puts the plugin back to this state: it clears the plugin's settings and `stf_exclude` meta on all three sites, and resets where the plugin is active. Other content is kept.
+
 The multisite run is not the whole suite. It covers the specs in `multisite/` folders, which a single site skips, and the shared specs a network could change (settings, meta box, Plugins screen, upgrade, roles, default placement and deactivation). That list is `SHARED_ON_MULTISITE` in `playwright.config.ts`.
 
 How it is organised:
