@@ -87,3 +87,53 @@ The `develop` branch is the most current working branch. _Please direct all pull
 This repo contains the files needed to boot up a local development environment using [wp-env](https://developer.wordpress.org/block-editor/reference-guides/packages/packages-env/).
 
 Run `npm install` and the `npm run env:start` to boot up a local environment. 
+
+### E2E Tests
+
+The [Playwright](https://playwright.dev/) suite in `tests/e2e/` checks the plugin from the outside: it fetches real front-end pages, splits the HTML at `</head>`, and asserts which half each `<script id="{handle}-js">` printed in. It also drives the settings page, the per-post meta box, role permissions, and activation, deactivation and uninstall.
+
+**Requirements:** Docker, Node.js 26.14+ and npm 11.16+ (see `engines` in `package.json`).
+
+```sh
+npm install
+npx playwright install chromium
+npm run test:e2e          # starts the e2e environment if needed, then runs the suite
+npm run test:e2e:ui       # same, in Playwright's UI mode
+```
+
+The suite runs against its own wp-env environment, defined in `.wp-env.test.json` on port **8889**. Your dev site from `.wp-env.json` on port 8888 is never touched. wp-env 12 deprecates the built-in `tests` environment (`testsEnvironment`, `tests-cli`) and recommends a separate config file instead, which is what this setup uses. Useful scripts:
+
+| Script | What it does |
+| --- | --- |
+| `npm run env:test:start` / `env:test:stop` | Start or stop the e2e environment. |
+| `npm run env:shell` | Open a shell in the e2e environment's `cli` container. |
+| `npm run env:debuglog` | Follow the e2e site's `wp-content/debug.log`. |
+| `npm run test:e2e:core-version -- 6.8` | Pin WordPress core for the e2e environment (writes `.wp-env.test.override.json`); pass `latest` to clear the pin. Restart the environment afterwards. |
+| `npm run typecheck` | Type-check the suite. |
+
+#### Multisite
+
+A second environment, defined in `.wp-env.multisite.json`, runs a multisite network on port **8890**. It has its own containers and database, so it can run beside the single site and there is nothing to convert.
+
+| Script | What it does |
+| --- | --- |
+| `npm run env:multisite:start` / `env:multisite:stop` | Start or stop the network. Starting also seeds it. |
+| `npm run env:multisite:seed` | Seed the network again. Safe to repeat. |
+| `npm run test:e2e:multisite` | Run the multisite tests, starting the network if needed. |
+
+Sign in as `admin` / `password` (super admin), or as `stfsiteadmin` / `stf-siteadmin-password`, who administers `/second/` only. The network has three sites: the main site and `/second/` with the plugin active, and `/third/` without it.
+
+Each site starts with the same sample content: four posts, two pages and one item of a test post type, with a category, a tag and a test taxonomy term. All of it is titled "STF …", beside the post and page WordPress adds itself. The theme is Twenty Twenty-One. The test fixtures also enqueue sample scripts on every site, so you can see where scripts print. Users for the other roles are added the first time the tests run.
+
+Every start puts the plugin back to this state: it clears the plugin's settings and `stf_exclude` meta on all three sites, and resets where the plugin is active. Sample content you deleted is added again, and content you added or edited is kept.
+
+The multisite run is not the whole suite. It covers the specs in `multisite/` folders, which a single site skips, and the shared specs a network could change (settings, meta box, Plugins screen, upgrade, roles, default placement and deactivation). Most of it runs with the plugin active on single sites; `network-activate.spec.ts` and `uninstall.spec.ts` in `lifecycle/multisite/` also cover it active for the whole network. That list is `SHARED_ON_MULTISITE` in `playwright.config.ts`.
+
+How it is organised:
+
+- `tests/e2e/fixtures/` holds mu-plugins mapped into the e2e site. Each one returns early unless `STF_TEST_FIXTURES` is defined, and only the two e2e environments define it. They enqueue a known set of scripts (`stf-test-scripts.php`), register an unsupported custom post type and taxonomy (`stf-test-cpt.php`), let specs override any `stf_` / `scripts_to_footer_` filter through one JSON option (`stf-test-filters.php`), and expose plugin options, raw `stf_exclude` meta and the debug log over REST (`stf-test-api.php`).
+- `tests/e2e/config/` holds global setup, per-role authentication, seeding, and the placement assertions (`scripts.ts`).
+- Specs import `test` and `expect` from `tests/e2e/config/test.ts`. It fails any test during which the plugin's own files logged a PHP fatal error, warning, notice or deprecation to `debug.log`; core, theme and other code is ignored. A test that expects a plugin notice allows it with `test.use( { allowedPluginDiagnostics: [ /pattern/ ] } )`.
+- Projects run in order: `auth` → `smoke` (a gate that fails fast if the environment or plugin isn't up) → `chromium` (everything else) → `lifecycle` (deactivate, reactivate and uninstall, which run last because they change plugin state).
+
+CI (`.github/workflows/e2e-playwright.yml`) runs the suite across WordPress and PHP versions, and uploads each run's `debug.log` as an artifact.
