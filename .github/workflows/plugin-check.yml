@@ -57,6 +57,7 @@ jobs:
           phpunit.xml.dist
           phpmd.xml
           phpmd.baseline.xml
+          phpmd.tests.xml
           quality-thresholds.json
           readme.md
           changelog.md

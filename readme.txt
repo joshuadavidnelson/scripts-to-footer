@@ -123,6 +123,9 @@ This plugin should not change your actual page _speed_ - the same scripts are be
 - Fix: prevent direct access to the plugin's include files
 - Fix: let WordPress load translations instead of loading them in the plugin
 - Fix: use one consistent plugin name, "Scripts To Footer"
+- Fix: skip post types and taxonomies that are not registered on the settings page
+- Fix: show the settings page with defaults when the stored settings are not a list
+- Developer: the STF_Admin and STF_Public constructors no longer take the plugin name and version
 
 = 0.7.4 =
 - Tested up to WordPress 7.1 and PHP 8.5

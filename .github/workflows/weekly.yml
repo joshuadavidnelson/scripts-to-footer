@@ -45,3 +45,9 @@ jobs:
   plugin-check:
     name: "Plugin Check"
     uses: "./.github/workflows/plugin-check.yml"
+
+  integration:
+    name: "Integration tests on unreleased WordPress"
+    uses: "./.github/workflows/integration-tests.yml"
+    with:
+      targets: '[{"wp": "trunk", "php": "8.4"}]'
