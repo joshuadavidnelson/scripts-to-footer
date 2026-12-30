@@ -109,7 +109,8 @@ WP_Mock runs in strict mode, so every WordPress function, filter and action a te
 
 ```sh
 bin/install-wp-tests.sh wordpress_test root '' 127.0.0.1 latest
-composer phpunit:integration    # `composer test:integration` is an alias
+composer phpunit:integration         # `composer test:integration` is an alias
+composer test:integration:multisite  # the same suite on a multisite network, plus the multisite-only tests
 ```
 
 `bin/install-wp-tests.sh` exports nothing, so pass `WP_TESTS_DIR` (default `/tmp/wordpress-tests-lib`) if you installed the library elsewhere. Without `WP_TESTS_DIR`, the bootstrap falls back to the bundled `wp-phpunit/wp-phpunit` library and `tests/php/integration/wp-tests-config.php`, which reads `WP_CORE_DIR`, `WP_DB_NAME`, `WP_DB_USER`, `WP_DB_PASSWORD` and `WP_DB_HOST` from the environment.

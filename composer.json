@@ -70,6 +70,10 @@
     "test:integration": [
       "@phpunit:integration"
     ],
+    "test:integration:multisite": [
+      "@putenv WP_MULTISITE=1",
+      "@phpunit:integration"
+    ],
     "phpcs": [
       "./vendor/bin/phpcs"
     ],

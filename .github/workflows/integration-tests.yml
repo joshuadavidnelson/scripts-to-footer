@@ -4,7 +4,7 @@ on:
   workflow_call:
     inputs:
       targets:
-        description: "WordPress and PHP versions to test, as a JSON list."
+        description: "WordPress and PHP versions to test, as a JSON list. Add \"multisite\": true to test on a network."
         type: "string"
         required: true
 
@@ -13,7 +13,7 @@ permissions:
 
 jobs:
   integration:
-    name: "WP ${{ matrix.wp }} / PHP ${{ matrix.php }}"
+    name: "WP ${{ matrix.wp }} / PHP ${{ matrix.php }}${{ matrix.multisite && ' multisite' || '' }}"
     runs-on: ubuntu-latest
     timeout-minutes: 15
     strategy:
@@ -57,4 +57,4 @@ jobs:
         run: bash bin/install-wp-tests.sh wordpress_test root root 127.0.0.1:3306 ${{ matrix.wp }} true
 
       - name: "Run integration tests"
-        run: composer test:integration
+        run: "composer ${{ matrix.multisite && 'test:integration:multisite' || 'test:integration' }}"
