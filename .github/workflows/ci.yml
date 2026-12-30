@@ -133,8 +133,8 @@ jobs:
     name: "Browser tests"
     uses: "./.github/workflows/e2e-playwright.yml"
     with:
-      # The newest and oldest supported versions.
-      targets: '[{"wp": "latest", "php": "8.5"}, {"wp": "6.2", "php": "8.1"}]'
+      # The newest and oldest supported versions, and the newest as a multisite network.
+      targets: '[{"wp": "latest", "php": "8.5"}, {"wp": "6.2", "php": "8.1"}, {"wp": "latest", "php": "8.5", "multisite": true}]'
 
   # The check to require in the ruleset. A new job has to be added to its needs.
   ci-result:

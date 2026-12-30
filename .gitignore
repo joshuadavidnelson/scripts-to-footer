@@ -16,3 +16,4 @@ vendor
 /test-results/
 .wp-env.override.json
 .wp-env.test.override.json
+.wp-env.multisite.override.json

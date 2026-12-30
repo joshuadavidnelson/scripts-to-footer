@@ -5,7 +5,8 @@
  *
  * Writes `core` into `.wp-env.test.override.json`, the override file wp-env
  * pairs with `--config=.wp-env.test.json`. Other keys in an existing override
- * file are kept.
+ * file are kept. With `STF_MULTISITE=1` it writes the multisite environment's
+ * `.wp-env.multisite.override.json` instead.
  *
  * Usage:
  *   node ./tests/bin/set-core-version.js <version|branch>   e.g. 6.8, master
@@ -16,7 +17,8 @@
 const fs = require( 'fs' );
 const path = require( 'path' );
 
-const overridePath = path.join( process.cwd(), '.wp-env.test.override.json' );
+const environment = '1' === process.env.STF_MULTISITE ? 'multisite' : 'test';
+const overridePath = path.join( process.cwd(), `.wp-env.${ environment }.override.json` );
 
 /** @type {Record<string, unknown>} */
 const config = fs.existsSync( overridePath )

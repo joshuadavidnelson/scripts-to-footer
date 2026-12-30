@@ -46,7 +46,7 @@ setup( 'create role users and store their authenticated state', async ( { baseUR
 
 	const existingUsers: UserRecord[] = await admin.rest( {
 		path: '/wp/v2/users',
-		params: { per_page: 100, context: 'edit', search: 'stf_' },
+		params: { per_page: 100, context: 'edit', search: 'stf' },
 	} );
 	const existingLogins = new Set( existingUsers.map( ( user ) => user.username ) );
 

@@ -4,7 +4,7 @@ on:
   workflow_call:
     inputs:
       targets:
-        description: "WordPress and PHP versions to test, as a JSON list."
+        description: "WordPress and PHP versions to test, as a JSON list. Add \"multisite\": true to test on a network."
         type: "string"
         required: true
 
@@ -13,7 +13,7 @@ permissions:
 
 jobs:
   playwright:
-    name: "WP ${{ matrix.wp }} / PHP ${{ matrix.php }} E2E"
+    name: "WP ${{ matrix.wp }} / PHP ${{ matrix.php }}${{ matrix.multisite && ' multisite' || '' }} E2E"
     runs-on: ubuntu-latest
     timeout-minutes: 60
     strategy:
@@ -23,6 +23,8 @@ jobs:
 
     env:
       WP_ENV_PHP_VERSION: "${{ matrix.php }}"
+      STF_MULTISITE: "${{ matrix.multisite && '1' || '' }}"
+      WP_ENV_CONFIG: "${{ matrix.multisite && '.wp-env.multisite.json' || '.wp-env.test.json' }}"
 
     steps:
       - name: "Checkout"
@@ -48,34 +50,36 @@ jobs:
           STF_WP_VERSION: "${{ matrix.wp }}"
         run: |
           npm run test:e2e:core-version -- "${STF_WP_VERSION}"
-          cat .wp-env.test.override.json || echo "No override written: latest stable."
+          cat "${WP_ENV_CONFIG%.json}.override.json" || echo "No override written: latest stable."
 
       - name: "Start wp-env"
         timeout-minutes: 30
-        run: npm run env:test:start
+        run: npx wp-env --config="$WP_ENV_CONFIG" start
 
       - name: "Report the environment under test"
         run: |
-          npx wp-env --config=.wp-env.test.json run cli -- wp core version
-          npx wp-env --config=.wp-env.test.json run cli -- php -r 'echo PHP_VERSION, PHP_EOL;'
+          npx wp-env --config="$WP_ENV_CONFIG" run cli -- wp core version
+          npx wp-env --config="$WP_ENV_CONFIG" run cli -- php -r 'echo PHP_VERSION, PHP_EOL;'
 
       - name: "Browser suite"
         env:
           # wp-scripts otherwise runs a bare `playwright install`, downloading
           # Firefox and WebKit on top of the installed Chromium.
           PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD: "1"
-        run: npm run test:e2e
+        run: "npm run ${{ matrix.multisite && 'test:e2e:multisite' || 'test:e2e' }}"
 
       # The suite fails any test that logged a plugin diagnostic
       # (tests/e2e/config/test.ts); the full log is kept for everything else.
       - name: "Collect the WordPress debug log"
         if: always()
-        run: "mkdir -p artifacts && npx wp-env --config=.wp-env.test.json run cli cat wp-content/debug.log > artifacts/debug.log || echo 'No debug.log to collect.'"
+        run: |
+          mkdir -p artifacts
+          npx wp-env --config="$WP_ENV_CONFIG" run cli cat wp-content/debug.log > artifacts/debug.log || echo 'No debug.log to collect.'
 
       - name: "Upload artifacts"
         if: always()
         uses: actions/upload-artifact@v7
         with:
-          name: "e2e-wp${{ matrix.wp }}-php${{ matrix.php }}-${{ github.run_id }}"
+          name: "e2e-wp${{ matrix.wp }}-php${{ matrix.php }}${{ matrix.multisite && '-multisite' || '' }}-${{ github.run_id }}"
           path: artifacts/
           retention-days: 7

@@ -1,12 +1,18 @@
 import path from 'node:path';
 
 /**
+ * Internal dependencies
+ */
+import { IS_MULTISITE } from './environment';
+
+/**
  * Directory holding each role's authenticated browser storage state.
  *
  * Written by `global-setup.ts` (admin) and `auth.setup.ts` (other roles).
- * Git-ignored: it holds live session cookies.
+ * Git-ignored: it holds live session cookies. Each environment has its own,
+ * so a run against one never reuses the other's cookies.
  */
-export const AUTH_DIR = path.join( __dirname, '..', '..', '..', 'playwright', '.auth' );
+export const AUTH_DIR = path.join( __dirname, '..', '..', '..', 'playwright', '.auth', IS_MULTISITE ? 'multisite' : 'single' );
 
 /**
  * Roles the harness keeps a signed-in browser state for.
@@ -28,35 +34,36 @@ export const PLUGIN_MANAGER_CAPS = [ 'read', 'activate_plugins' ];
 /**
  * Non-admin users created by `auth.setup.ts`, keyed by role.
  *
- * Passwords are fixed (throwaway local env). The `stf_` prefix lets
- * `auth.setup.ts` find these users with one `/wp/v2/users` search.
+ * Passwords are fixed (throwaway local env). The `stf` prefix lets
+ * `auth.setup.ts` find these users with one `/wp/v2/users` search. Usernames
+ * are letters and digits only, because multisite rejects anything else.
  */
 export const ROLE_USERS: Record<
 	Exclude< Role, 'administrator' >,
 	{ username: string; password: string; email: string; roles: string[] }
 > = {
 	editor: {
-		username: 'stf_editor',
+		username: 'stfeditor',
 		password: 'stf-editor-password',
-		email: 'stf_editor@example.com',
+		email: 'stfeditor@example.com',
 		roles: [ 'editor' ],
 	},
 	author: {
-		username: 'stf_author',
+		username: 'stfauthor',
 		password: 'stf-author-password',
-		email: 'stf_author@example.com',
+		email: 'stfauthor@example.com',
 		roles: [ 'author' ],
 	},
 	subscriber: {
-		username: 'stf_subscriber',
+		username: 'stfsubscriber',
 		password: 'stf-subscriber-password',
-		email: 'stf_subscriber@example.com',
+		email: 'stfsubscriber@example.com',
 		roles: [ 'subscriber' ],
 	},
 	plugin_manager: {
-		username: 'stf_plugin_manager',
+		username: 'stfpluginmanager',
 		password: 'stf-plugin-manager-password',
-		email: 'stf_plugin_manager@example.com',
+		email: 'stfpluginmanager@example.com',
 		roles: [ PLUGIN_MANAGER_ROLE ],
 	},
 };

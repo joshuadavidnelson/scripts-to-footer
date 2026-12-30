@@ -111,9 +111,23 @@ The suite runs against its own wp-env environment, defined in `.wp-env.test.json
 | `npm run test:e2e:core-version -- 6.8` | Pin WordPress core for the e2e environment (writes `.wp-env.test.override.json`); pass `latest` to clear the pin. Restart the environment afterwards. |
 | `npm run typecheck` | Type-check the suite. |
 
+#### Multisite
+
+A second environment, defined in `.wp-env.multisite.json`, runs a multisite network on port **8890**. It has its own containers and database, so it can run beside the single site and there is nothing to convert.
+
+| Script | What it does |
+| --- | --- |
+| `npm run env:multisite:start` / `env:multisite:stop` | Start or stop the network. Starting also seeds it. |
+| `npm run env:multisite:seed` | Seed the network again. Safe to repeat. |
+| `npm run test:e2e:multisite` | Run the multisite tests, starting the network if needed. |
+
+Sign in as `admin` / `password` (super admin), or as `stfsiteadmin` / `stf-siteadmin-password`, who administers `/second/` only. The network has three sites: the main site and `/second/` with the plugin active, and `/third/` without it.
+
+The multisite run is not the whole suite. It covers the specs in `multisite/` folders, which a single site skips, and the shared specs a network could change (settings, meta box, Plugins screen, upgrade, roles, default placement and deactivation). That list is `SHARED_ON_MULTISITE` in `playwright.config.ts`.
+
 How it is organised:
 
-- `tests/e2e/fixtures/` holds mu-plugins mapped into the e2e site. Each one returns early unless `STF_TEST_FIXTURES` is defined, and only `.wp-env.test.json` defines it. They enqueue a known set of scripts (`stf-test-scripts.php`), register an unsupported custom post type and taxonomy (`stf-test-cpt.php`), let specs override any `stf_` / `scripts_to_footer_` filter through one JSON option (`stf-test-filters.php`), and expose plugin options, raw `stf_exclude` meta and the debug log over REST (`stf-test-api.php`).
+- `tests/e2e/fixtures/` holds mu-plugins mapped into the e2e site. Each one returns early unless `STF_TEST_FIXTURES` is defined, and only the two e2e environments define it. They enqueue a known set of scripts (`stf-test-scripts.php`), register an unsupported custom post type and taxonomy (`stf-test-cpt.php`), let specs override any `stf_` / `scripts_to_footer_` filter through one JSON option (`stf-test-filters.php`), and expose plugin options, raw `stf_exclude` meta and the debug log over REST (`stf-test-api.php`).
 - `tests/e2e/config/` holds global setup, per-role authentication, seeding, and the placement assertions (`scripts.ts`).
 - Specs import `test` and `expect` from `tests/e2e/config/test.ts`. It fails any test during which the plugin's own files logged a PHP fatal error, warning, notice or deprecation to `debug.log`; core, theme and other code is ignored. A test that expects a plugin notice allows it with `test.use( { allowedPluginDiagnostics: [ /pattern/ ] } )`.
 - Projects run in order: `auth` → `smoke` (a gate that fails fast if the environment or plugin isn't up) → `chromium` (everything else) → `lifecycle` (deactivate, reactivate and uninstall, which run last because they change plugin state).

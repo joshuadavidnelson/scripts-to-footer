@@ -8,13 +8,8 @@ import type { PlaywrightTestConfig } from '@playwright/test';
 /**
  * Internal dependencies
  */
+import { IS_MULTISITE, TESTS_PORT } from './tests/e2e/config/environment';
 import { ADMIN_STORAGE_STATE } from './tests/e2e/config/roles';
-
-/**
- * Port of the e2e wp-env environment (`.wp-env.test.json`). The dev site on
- * 8888 (`.wp-env.json`) is never touched by the suite.
- */
-const TESTS_PORT = 8889;
 
 // Must be set before `@wordpress/scripts`' shared config is required below:
 // it reads these at require time.
@@ -29,6 +24,20 @@ const chrome = {
 	...devices[ 'Desktop Chrome' ],
 	storageState: ADMIN_STORAGE_STATE,
 };
+
+/** Specs in a `multisite/` folder need the network, so a single site skips them. */
+const MULTISITE_ONLY = /\/multisite\//;
+
+/**
+ * The shared specs that also run on multisite: the ones a network could
+ * change, through capabilities, admin screens or where data is stored. The
+ * rest check script placement rules that don't depend on the install type.
+ */
+const SHARED_ON_MULTISITE = [
+	/\/specs\/admin\/(metabox|plugins-screen|settings|upgrade)\.spec\.ts$/,
+	/\/specs\/frontend\/default\.spec\.ts$/,
+	/\/specs\/roles\/.*\.spec\.ts$/,
+];
 
 /**
  * E2E configuration for Scripts to Footer.
@@ -60,7 +69,7 @@ export default defineConfig( {
 	},
 
 	webServer: {
-		command: 'npm run env:test:start',
+		command: IS_MULTISITE ? 'npm run env:multisite:start' : 'npm run env:test:start',
 		port: TESTS_PORT,
 		timeout: 600_000,
 		reuseExistingServer: true,
@@ -83,8 +92,8 @@ export default defineConfig( {
 		{
 			name: 'chromium',
 			use: chrome,
-			testMatch: /.*\.spec\.ts$/,
-			testIgnore: [ /\/smoke\.spec\.ts$/, /\/specs\/lifecycle\// ],
+			testMatch: IS_MULTISITE ? [ ...SHARED_ON_MULTISITE, /\/specs\/multisite\/.*\.spec\.ts$/ ] : /.*\.spec\.ts$/,
+			testIgnore: [ /\/smoke\.spec\.ts$/, /\/specs\/lifecycle\//, ...( IS_MULTISITE ? [] : [ MULTISITE_ONLY ] ) ],
 			dependencies: [ 'smoke' ],
 		},
 		// Deactivates, reactivates and uninstalls the plugin, so it runs
@@ -94,6 +103,8 @@ export default defineConfig( {
 			name: 'lifecycle',
 			use: chrome,
 			testMatch: /\/specs\/lifecycle\/.*\.spec\.ts$/,
+			// On a network, lifecycle/multisite/uninstall.spec.ts replaces the single-site uninstall.
+			testIgnore: IS_MULTISITE ? /\/lifecycle\/uninstall\.spec\.ts$/ : MULTISITE_ONLY,
 			dependencies: [ 'chromium' ],
 		},
 	],

@@ -3,12 +3,17 @@
  * (activation, deactivation, uninstall, raw meta). Used sparingly: each call
  * starts a container process, so routine seeding goes through REST instead.
  *
- * Always targets the e2e environment defined by `.wp-env.test.json`.
+ * Targets the environment under test, see `environment.ts`.
  */
 import { execFile } from 'node:child_process';
 import path from 'node:path';
 import { promisify } from 'node:util';
 import { expect } from '@playwright/test';
+
+/**
+ * Internal dependencies
+ */
+import { WP_ENV_CONFIG } from './environment';
 
 const execFileAsync = promisify( execFile );
 
@@ -16,15 +21,6 @@ const execFileAsync = promisify( execFile );
  * Repo root: `wp-env` resolves its config relative to the process cwd.
  */
 export const REPO_ROOT = path.join( __dirname, '..', '..', '..' );
-
-/**
- * The wp-env config of the e2e environment.
- *
- * wp-env 12 deprecates the built-in `tests` environment (`testsEnvironment`,
- * `tests-cli`) in favour of a separate config file, so the suite runs against
- * its own environment on port 8889 and the dev site on 8888 is untouched.
- */
-export const WP_ENV_CONFIG = '.wp-env.test.json';
 
 /**
  * Local `wp-env` binary, invoked directly to skip npx resolution per call.
